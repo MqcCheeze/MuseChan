@@ -7,6 +7,23 @@ Music notation and composition software
 
 MuseScore Studio is an open source and free music notation software. For support, contribution, and bug reports visit MuseScore.org. Fork and make pull requests!
 
+## MuseChan changes
+
+- Added advanced slur options for adding more anchor points
+- Added advanced ottava options for dynamically adding diagonal lines
+- Added controls for adjusting accidental spacing in key signatures and score-wide styles
+- Added improved controls for chord brackets
+- Added an option to stretch an image across the page as a full background instead of tiling it
+- Added opacity control for image backgrounds
+- Added an option to copy page settings from a template when creating a new score
+- Added horizontal character spacing, equivalent to Photoshop's “Set tracking” text option
+- Added the Midnight black theme
+- Extended the laissez vibrer maximum length to 50 sp
+- Added multiline text support for glissando lines
+- Preserved template text when the corresponding new-score field is left empty
+- Fixed saving blank spaces with different font sizes to files, palettes, and the clipboard
+- Fixed the offset controls for copyright text and page numbers
+
 ## Features
 
 - WYSIWYG design, notes are entered on a "virtual notepaper"
