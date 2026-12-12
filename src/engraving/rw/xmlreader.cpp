@@ -221,9 +221,11 @@ String XmlReader::readXml()
         case XmlStreamReader::EndElement:
             break;
         case XmlStreamReader::Characters:
-            if (!isWhitespace()) {
-                s += text().toXmlEscaped();
-            }
+            // Whitespace in a rich-text node is content. In particular, a
+            // formatting tag (such as <font size="..."/>) can precede a
+            // space-only character run, and filtering it here loses the
+            // formatted space when the score is reloaded.
+            s += text().toXmlEscaped();
             break;
         case XmlStreamReader::Comment:
             break;

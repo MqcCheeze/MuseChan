@@ -35,7 +35,7 @@ Column {
 
     property NavigationPanel navigationPanel: null
     property int navigationRowStart: 1
-    readonly property int navigationRowEnd: playCountText.navigationRowEnd
+    readonly property int navigationRowEnd: verticalLenSection.navigationRowEnd
 
     spacing: 12
 
@@ -55,6 +55,17 @@ Column {
         ]
     }
 
+    CheckBoxPropertyView {
+        id: avoidMoreElementsSection
+
+        titleText: qsTrc("inspector", "Avoid more elements")
+        visible: root.model && root.model.isBracket
+        propertyItem: root.model ? root.model.avoidMoreElements : null
+
+        navigationPanel: root.navigationPanel
+        navigationRowStart: leftRightSection.navigationRowEnd + 1
+    }
+
     FlatRadioButtonGroupPropertyView {
         id: hookPosSection
 
@@ -63,7 +74,7 @@ Column {
         titleText: qsTrc("inspector", "Hooks")
 
         navigationPanel: root.navigationPanel
-        navigationRowStart: leftRightSection.navigationRowEnd + 1
+        navigationRowStart: avoidMoreElementsSection.navigationRowEnd + 1
 
         model: [
             { text: qsTrc("inspector", "Both"), value: 0},
@@ -88,5 +99,23 @@ Column {
         navigationName: "Hook length"
         navigationPanel: root.navigationPanel
         navigationRowStart: hookPosSection.navigationRowEnd + 1
+    }
+
+    SpinBoxPropertyView {
+        id: verticalLenSection
+
+        titleText: qsTrc("inspector", "Vertical length")
+        visible: root.model && root.model.isBracket
+        propertyItem: root.model ? root.model.verticalLen : null
+
+        step: 0.1
+        maxValue: 20.00
+        minValue: 0.1
+        decimals: 2
+        measureUnitsSymbol: "sp"
+
+        navigationName: "Vertical length"
+        navigationPanel: root.navigationPanel
+        navigationRowStart: hookLenSection.navigationRowEnd + 1
     }
 }

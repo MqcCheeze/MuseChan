@@ -36,6 +36,7 @@ class EditData;
 
 class BarLine;
 class Dynamic;
+class OttavaSegment;
 class SlurTieSegment;
 class TextBase;
 class TextBlock;
@@ -59,6 +60,8 @@ private:
                             const PaintOptions& opt);
     static void drawDynamic(const Dynamic* item, muse::draw::Painter* painter, const EditData& ed, double currentViewScaling,
                             const PaintOptions& opt);
+    static void drawOttavaSegment(const OttavaSegment* item, muse::draw::Painter* painter, const EditData& ed,
+                                  double currentViewScaling, const PaintOptions& opt);
     static void drawSlurTieSegment(const SlurTieSegment* item, muse::draw::Painter* painter, const EditData& ed, double currentViewScaling,
                                    const PaintOptions& opt);
 

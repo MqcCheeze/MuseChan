@@ -56,6 +56,12 @@ public:
     MOCK_METHOD(bool, foregroundUseColor, (), (const, override));
     MOCK_METHOD(void, setForegroundUseColor, (bool), (override));
 
+    MOCK_METHOD(bool, foregroundImageFill, (), (const, override));
+    MOCK_METHOD(void, setForegroundImageFill, (bool), (override));
+
+    MOCK_METHOD(int, foregroundImageOpacity, (), (const, override));
+    MOCK_METHOD(void, setForegroundImageOpacity, (int), (override));
+
     MOCK_METHOD(void, resetForeground, (), (override));
 
     MOCK_METHOD(muse::async::Notification, foregroundChanged, (), (const, override));

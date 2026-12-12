@@ -22,11 +22,15 @@
 
 #include "laissezvib.h"
 
+#include <algorithm>
+
+#include "../editing/editdata.h"
 #include "../editing/mscoreview.h"
 
 #include "chord.h"
 #include "measure.h"
 #include "note.h"
+#include "page.h"
 #include "score.h"
 #include "staff.h"
 
@@ -105,6 +109,55 @@ LaissezVibSegment::LaissezVibSegment(System* parent)
 LaissezVibSegment::LaissezVibSegment(const LaissezVibSegment& s)
     : TieSegment(s)
 {
+}
+
+std::vector<PointF> LaissezVibSegment::gripsPositions(const EditData&) const
+{
+    return { ups(Grip::END).pos() + pagePos() };
+}
+
+std::vector<LineF> LaissezVibSegment::gripAnchorLines(Grip grip) const
+{
+    if (grip != Grip::START || !system()) {
+        return {};
+    }
+
+    const PointF start = ups(Grip::START).pos() + pagePos();
+    const PointF end = ups(Grip::END).pos() + pagePos();
+    const Page* page = system()->page();
+    const PointF pageOffset = page ? page->pos() : PointF();
+    return { LineF(start, end).translated(pageOffset) };
+}
+
+void LaissezVibSegment::startDragGrip(EditData& ed)
+{
+    SlurTieSegment::startDragGrip(ed);
+    m_dragStartMinLength = laissezVib()->minLength();
+    m_dragStartMinLengthFlags = laissezVib()->propertyFlags(Pid::MIN_LENGTH);
+}
+
+void LaissezVibSegment::dragGrip(EditData& ed)
+{
+    if (ed.curGrip != Grip::START) {
+        return;
+    }
+
+    constexpr double minimumLength = 1.0;
+    constexpr double maximumLength = 50.0;
+    const double currentLength = laissezVib()->minLength().val();
+    const double length = std::clamp(currentLength + ed.delta.x() / spatium(), minimumLength, maximumLength);
+    if (muse::RealIsEqual(length, currentLength)) {
+        return;
+    }
+
+    laissezVib()->setPropertyFlags(Pid::MIN_LENGTH, PropertyFlags::UNSTYLED);
+    laissezVib()->setProperty(Pid::MIN_LENGTH, Spatium(length));
+}
+
+void LaissezVibSegment::endDragGrip(EditData& ed)
+{
+    SlurTieSegment::endDragGrip(ed);
+    score()->undoPropertyChanged(laissezVib(), Pid::MIN_LENGTH, m_dragStartMinLength, m_dragStartMinLengthFlags);
 }
 
 String LaissezVibSegment::formatBarsAndBeats() const

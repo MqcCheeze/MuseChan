@@ -31,6 +31,8 @@ import "internal/NewScore"
 StyledDialogView {
     id: root
 
+    property bool copyPageSettingsAcross: false
+
     title: qsTrc("project", "New score")
 
     contentHeight: 600
@@ -51,6 +53,8 @@ StyledDialogView {
         for (key in scoreInfoPageResult) {
             result[key] = scoreInfoPageResult[key]
         }
+
+        result["copyPageSettingsFromTemplate"] = copyPageSettingsAcross
 
         if (newScoreModel.createScore(result)) {
             root.activateParentOnClose = false
@@ -132,6 +136,19 @@ StyledDialogView {
             opacity: 0.7
             horizontalAlignment: Text.AlignLeft
             wrapMode: Text.Wrap
+        }
+
+        CheckBox {
+            id: copyPageSettingsCheckBox
+
+            text: qsTrc("project", "Copy page settings across")
+            visible: pagesStack.currentIndex === 1 && chooseInstrumentsAndTemplatePage.creatingFromTemplate
+            enabled: visible && chooseInstrumentsAndTemplatePage.hasSelection
+            checked: root.copyPageSettingsAcross
+
+            onClicked: {
+                root.copyPageSettingsAcross = !root.copyPageSettingsAcross
+            }
         }
 
         ButtonBox {

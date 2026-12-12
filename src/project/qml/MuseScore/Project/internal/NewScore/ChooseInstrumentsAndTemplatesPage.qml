@@ -35,6 +35,7 @@ Item {
     property string preferredScoreCreationMode: ""
 
     readonly property Item currentPage: pageLoader.item as Item
+    readonly property bool creatingFromTemplate: bar.currentIndex === 1
     property string description: Boolean(currentPage) ? currentPage.description : ""
 
     property NavigationSection navigationSection: null

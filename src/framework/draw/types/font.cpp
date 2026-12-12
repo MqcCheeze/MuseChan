@@ -41,6 +41,7 @@ bool Font::operator ==(const Font& other) const
 
     return m_family == other.m_family
            && RealIsEqual(m_pointSizeF, other.m_pointSizeF)
+           && RealIsEqual(m_letterSpacing, other.m_letterSpacing)
            && m_weight == other.m_weight
            && m_style == other.m_style
            && m_noFontMerging == other.m_noFontMerging
@@ -72,6 +73,16 @@ void Font::setPointSizeF(double s)
 {
     m_pointSizeF = s;
     m_pixelSize = -1;
+}
+
+double Font::letterSpacing() const
+{
+    return m_letterSpacing;
+}
+
+void Font::setLetterSpacing(double spacing)
+{
+    m_letterSpacing = spacing;
 }
 
 int Font::pixelSize() const
@@ -173,6 +184,13 @@ QFont Font::toQFont() const
     qf.setItalic(italic());
     qf.setUnderline(underline());
     qf.setStrikeOut(strike());
+    // Font sizes in the engraving engine are expressed in points at 1200 DPI.
+    // QFont's absolute spacing is in device-independent pixels, so convert
+    // thousandths of an em to that coordinate space. PercentageSpacing is
+    // relative to the width of each individual character and isn't tracking.
+    static constexpr double FONT_DPI = 1200.0;
+    double emSize = pointSizeF() > 0.0 ? pointSizeF() * FONT_DPI / 72.0 : pixelSize();
+    qf.setLetterSpacing(QFont::AbsoluteSpacing, emSize * letterSpacing() / 1000.0);
     if (noFontMerging()) {
         qf.setStyleStrategy(QFont::NoFontMerging);
     }
@@ -195,6 +213,13 @@ Font Font::fromQFont(const QFont& qf, Font::Type type)
     f.setItalic(qf.italic());
     f.setUnderline(qf.underline());
     f.setStrike(qf.strikeOut());
+    if (qf.letterSpacingType() == QFont::AbsoluteSpacing) {
+        static constexpr double FONT_DPI = 1200.0;
+        double emSize = qf.pointSizeF() > 0.0 ? qf.pointSizeF() * FONT_DPI / 72.0 : qf.pixelSize();
+        if (emSize > 0.0) {
+            f.setLetterSpacing(qf.letterSpacing() / emSize * 1000.0);
+        }
+    }
     if (qf.styleStrategy() == QFont::NoFontMerging) {
         f.setNoFontMerging(true);
     }

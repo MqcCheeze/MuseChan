@@ -829,6 +829,16 @@ bool ProjectActionsController::saveProject(SaveMode saveMode, SaveLocationType s
     const bool isExistingSave = saveMode == SaveMode::Save && !project->isNewlyCreated();
     const bool wantNewCloudSave = saveLocationType == SaveLocationType::Cloud && !project->isCloudProject();
     if (isExistingSave && !wantNewCloudSave) {
+        if (!project->isCloudProject() && muse::io::suffix(project->path()) == engraving::MSCZ) {
+            RetVal<SaveLocation> response = openSaveProjectScenario()->askSaveLocation(project, SaveMode::SaveAs,
+                                                                                       SaveLocationType::Local);
+            if (!response.ret) {
+                LOGE() << response.ret.toString();
+                return false;
+            }
+            return saveProjectAt(response.val, SaveMode::SaveAs, force);
+        }
+
         // Under these conditions, we can save without asking...
         SaveLocation location;
         if (project->isCloudProject()) {
@@ -1919,11 +1929,11 @@ void ProjectActionsController::printScore()
 
 async::Promise<io::path_t> ProjectActionsController::selectScoreOpeningFile() const
 {
-    std::string allExt = "*.mscz *.mxl *.musicxml *.xml *.mid *.midi *.kar *.md *.mgu *.sgu *.cap *.capx "
+    std::string allExt = "*.mscz *.msczchan *.mxl *.musicxml *.xml *.mid *.midi *.kar *.md *.mgu *.sgu *.cap *.capx "
                          "*.ove *.scw *.bmw *.bww *.gtp *.gp3 *.gp4 *.gp5 *.gpx *.gp *.ptb *.mei *.mnx *.json *.tef *.mscx *.mscs *.mscz~";
 
     std::vector<std::string> filter { muse::trc("project", "All supported files") + " (" + allExt + ")",
-                                      muse::trc("project", "MuseScore files") + " (*.mscz)",
+                                      muse::trc("project", "MuseScore files") + " (*.mscz *.msczchan)",
                                       muse::trc("project", "MusicXML files") + " (*.mxl *.musicxml *.xml)",
                                       muse::trc("project", "MIDI files") + " (*.mid *.midi *.kar)",
                                       muse::trc("project", "MNX files (experimental)") + " (*.mnx *.json)",

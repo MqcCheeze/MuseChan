@@ -38,7 +38,11 @@ public:
 
     LaissezVib* laissezVib() const { return (LaissezVib*)spanner(); }
 
-    int gripsCount() const override { return 0; }
+    int gripsCount() const override { return 1; }
+    std::vector<PointF> gripsPositions(const EditData& = EditData()) const override;
+    void startDragGrip(EditData& ed) override;
+    void dragGrip(EditData& ed) override;
+    void endDragGrip(EditData& ed) override;
 
     struct LayoutData : public TieSegment::LayoutData {
         SymId symbol = SymId::noSym;
@@ -46,7 +50,11 @@ public:
     };
     DECLARE_LAYOUTDATA_METHODS(LaissezVibSegment)
 private:
+    std::vector<LineF> gripAnchorLines(Grip grip) const override;
     String formatBarsAndBeats() const override;
+
+    Spatium m_dragStartMinLength;
+    PropertyFlags m_dragStartMinLengthFlags = PropertyFlags::STYLED;
 };
 
 class LaissezVib : public Tie

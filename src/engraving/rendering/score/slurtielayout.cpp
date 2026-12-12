@@ -21,6 +21,8 @@
  */
 #include "slurtielayout.h"
 
+#include <cmath>
+
 #include "iengravingfont.h"
 
 #include "dom/slur.h"
@@ -2842,6 +2844,12 @@ void SlurTieLayout::computeBezier(SlurSegment* slurSeg, PointF shoulderOffset)
     slurSeg->ups(Grip::BEZIER2).p  = toSystemCoordinates.map(p4) - slurSeg->ups(Grip::BEZIER2).off;
     slurSeg->ups(Grip::DRAG).p     = toSystemCoordinates.map(p5);
     slurSeg->ups(Grip::SHOULDER).p = toSystemCoordinates.map(p6);
+    if (slurSeg->slur()->advancedEnabled()) {
+        // The legacy shoulder grip resizes the entire slur. In advanced mode
+        // the curve is controlled by its individual anchors instead.
+        slurSeg->ups(Grip::SHOULDER).p = PointF(-1000000.0, -1000000.0);
+        slurSeg->ups(Grip::SHOULDER).off = PointF();
+    }
 
     // Set slur thickness
     computeMidThickness(slurSeg, p2.x() / slurSeg->spatium());
@@ -2849,10 +2857,206 @@ void SlurTieLayout::computeBezier(SlurSegment* slurSeg, PointF shoulderOffset)
 
     // Set path
     PainterPath path = PainterPath();
-    path.moveTo(PointF());
-    path.cubicTo(p3 - thick, p4 - thick, p2);
-    if (slurSeg->slur()->styleType() == SlurStyleType::Solid) {
-        path.cubicTo(p4 + thick, p3 + thick, PointF());
+    if (slurSeg->slur()->advancedEnabled()) {
+        const int extraCount = slurSeg->advancedAnchorCount() - 2;
+        std::vector<PointF> extraOffsets;
+        extraOffsets.reserve(size_t(extraCount));
+        for (int i = 0; i < extraCount; ++i) {
+            extraOffsets.push_back(rotate.map(slurSeg->advancedAnchorOffset(i + 2)));
+        }
+
+        auto makeAnchorCurve = [](const std::vector<PointF>& points, const std::vector<double>& angles) {
+            std::vector<std::array<PointF, 4>> result;
+            if (points.size() < 2) {
+                return result;
+            }
+            auto directionAt = [&](size_t index) {
+                PointF direction;
+                if (index == 0) {
+                    direction = points[1] - points[0];
+                } else if (index + 1 == points.size()) {
+                    direction = points[index] - points[index - 1];
+                } else {
+                    direction = points[index + 1] - points[index - 1];
+                }
+                double length = std::hypot(direction.x(), direction.y());
+                if (length <= 1e-6) {
+                    if (index + 1 < points.size()) {
+                        direction = points[index + 1] - points[index];
+                    } else {
+                        direction = points[index] - points[index - 1];
+                    }
+                    length = std::hypot(direction.x(), direction.y());
+                }
+                if (length > 1e-6) {
+                    direction /= length;
+                } else {
+                    direction = PointF(1.0, 0.0);
+                }
+                constexpr double degreesToRadians = 0.017453292519943295;
+                const double angle = index < angles.size() ? angles[index] * degreesToRadians : 0.0;
+                const double c = std::cos(angle);
+                const double s = std::sin(angle);
+                return PointF(direction.x() * c - direction.y() * s, direction.x() * s + direction.y() * c);
+            };
+            std::vector<PointF> directions;
+            directions.reserve(points.size());
+            for (size_t i = 0; i < points.size(); ++i) {
+                directions.push_back(directionAt(i));
+            }
+            result.reserve(points.size() - 1);
+            for (size_t i = 0; i + 1 < points.size(); ++i) {
+                const PointF chord = points[i + 1] - points[i];
+                const double handleLength = std::hypot(chord.x(), chord.y()) / 3.0;
+                result.push_back({ points[i], points[i] + directions[i] * handleLength,
+                                   points[i + 1] - directions[i + 1] * handleLength, points[i + 1] });
+            }
+            return result;
+        };
+
+        std::vector<PointF> anchorPositions { toSystemCoordinates.map(p3), toSystemCoordinates.map(p4) };
+        std::vector<PointF> centerPoints { PointF(), p3 };
+        std::vector<double> centerAngles { slurSeg->advancedAnchorAngle(-1), slurSeg->advancedAnchorAngle(0) };
+        for (int i = 0; i < extraCount; ++i) {
+            const double t = slurSeg->advancedAnchorPositionParameter(i);
+            // Keep custom anchor defaults independent of the Last anchor point.
+            // Moving p4 must not move every custom anchor along with it.
+            const PointF point = p3 + (p2 - p3) * t + extraOffsets[size_t(i)];
+            centerPoints.push_back(point);
+            centerAngles.push_back(slurSeg->advancedAnchorAngle(i + 2));
+            anchorPositions.push_back(toSystemCoordinates.map(point));
+        }
+        centerPoints.push_back(p4);
+        centerPoints.push_back(p2);
+        centerAngles.push_back(slurSeg->advancedAnchorAngle(1));
+        centerAngles.push_back(slurSeg->advancedAnchorAngle(slurSeg->advancedAnchorCount()));
+        slurSeg->setAdvancedAnchorPositions(std::move(anchorPositions));
+        slurSeg->ups(Grip::BEZIER1).p = slurSeg->advancedAnchorPosition(0) - slurSeg->ups(Grip::BEZIER1).off;
+        slurSeg->ups(Grip::BEZIER2).p = slurSeg->advancedAnchorPosition(1) - slurSeg->ups(Grip::BEZIER2).off;
+
+        std::vector<std::array<PointF, 4>> centerPieces = makeAnchorCurve(centerPoints, centerAngles);
+        std::vector<std::array<PointF, 4>> positionedCenterPieces;
+        positionedCenterPieces.reserve(centerPieces.size());
+        for (const auto& piece : centerPieces) {
+            positionedCenterPieces.push_back({ toSystemCoordinates.map(piece[0]), toSystemCoordinates.map(piece[1]),
+                                               toSystemCoordinates.map(piece[2]), toSystemCoordinates.map(piece[3]) });
+        }
+        slurSeg->setAdvancedAnchorCurves(std::move(positionedCenterPieces));
+
+        if (extraCount > 0 || slurSeg->hasAdvancedBendAngles()) {
+            if (slurSeg->slur()->styleType() == SlurStyleType::Solid) {
+                // Build the solid slur as overlapping ribbon slices around a
+                // single centerline. This keeps both edges together at bends
+                // and makes self intersections additive instead of creating
+                // holes through the fill rule.
+                path.setFillRule(PainterPath::FillRule::WindingFill);
+                constexpr int samplesPerPiece = 64;
+                std::vector<PointF> centers;
+                std::vector<PointF> normals;
+                std::vector<double> radii;
+                centers.reserve(centerPieces.size() * size_t(samplesPerPiece) + 1);
+                normals.reserve(centers.capacity());
+                radii.reserve(centers.capacity());
+                const double staffMag = slurSeg->staff() ? slurSeg->staff()->staffMag(slurSeg->slur()->tick()) : 1.0;
+                const double endpointRadius = slurSeg->endWidth() * staffMag * 0.5;
+                for (size_t pieceIndex = 0; pieceIndex < centerPieces.size(); ++pieceIndex) {
+                    const auto& piece = centerPieces[pieceIndex];
+                    for (int sample = pieceIndex == 0 ? 0 : 1; sample <= samplesPerPiece; ++sample) {
+                        const double t = double(sample) / samplesPerPiece;
+                        const double r = 1.0 - t;
+                        const PointF center = r * r * r * piece[0] + 3.0 * r * r * t * piece[1]
+                                              + 3.0 * r * t * t * piece[2] + t * t * t * piece[3];
+                        PointF tangent = 3.0 * r * r * (piece[1] - piece[0])
+                                         + 6.0 * r * t * (piece[2] - piece[1])
+                                         + 3.0 * t * t * (piece[3] - piece[2]);
+                        double tangentLength = std::hypot(tangent.x(), tangent.y());
+                        if (tangentLength <= 1e-6) {
+                            tangent = piece[3] - piece[0];
+                            tangentLength = std::hypot(tangent.x(), tangent.y());
+                        }
+                        PointF normal = tangentLength > 1e-6
+                                        ? PointF(tangent.y() / tangentLength, -tangent.x() / tangentLength)
+                                        : PointF(0.0, -1.0);
+                        centers.push_back(center);
+                        normals.push_back(normal);
+                        const double progress = double(centers.size() - 1)
+                                                / double(centerPieces.size() * size_t(samplesPerPiece));
+                        const double thicknessProfile = 1.0 - 2.0 * std::abs(0.5 - progress);
+                        radii.push_back(endpointRadius + (thick.y() - endpointRadius) * thicknessProfile);
+                    }
+                }
+
+                auto addPositiveWindingPolygon = [&path](const std::array<PointF, 4>& points) {
+                    const double signedArea = (points[0].x() * points[1].y() - points[1].x() * points[0].y())
+                                              + (points[1].x() * points[2].y() - points[2].x() * points[1].y())
+                                              + (points[2].x() * points[3].y() - points[3].x() * points[2].y())
+                                              + (points[3].x() * points[0].y() - points[0].x() * points[3].y());
+                    path.moveTo(points[0]);
+                    if (signedArea >= 0.0) {
+                        path.lineTo(points[1]);
+                        path.lineTo(points[2]);
+                        path.lineTo(points[3]);
+                    } else {
+                        path.lineTo(points[3]);
+                        path.lineTo(points[2]);
+                        path.lineTo(points[1]);
+                    }
+                    path.closeSubpath();
+                };
+                auto addPositiveWindingCircle = [&path](const PointF& center, double radius) {
+                    constexpr double kappa = 0.5522847498307936;
+                    const double handle = radius * kappa;
+                    path.moveTo(center.x() + radius, center.y());
+                    path.cubicTo(center.x() + radius, center.y() + handle,
+                                 center.x() + handle, center.y() + radius,
+                                 center.x(), center.y() + radius);
+                    path.cubicTo(center.x() - handle, center.y() + radius,
+                                 center.x() - radius, center.y() + handle,
+                                 center.x() - radius, center.y());
+                    path.cubicTo(center.x() - radius, center.y() - handle,
+                                 center.x() - handle, center.y() - radius,
+                                 center.x(), center.y() - radius);
+                    path.cubicTo(center.x() + handle, center.y() - radius,
+                                 center.x() + radius, center.y() - handle,
+                                 center.x() + radius, center.y());
+                    path.closeSubpath();
+                };
+                for (size_t i = 0; i + 1 < centers.size(); ++i) {
+                    const PointF upper1 = centers[i] + normals[i] * radii[i];
+                    const PointF upper2 = centers[i + 1] + normals[i + 1] * radii[i + 1];
+                    const PointF lower2 = centers[i + 1] - normals[i + 1] * radii[i + 1];
+                    const PointF lower1 = centers[i] - normals[i] * radii[i];
+                    addPositiveWindingPolygon({ upper1, upper2, lower2, lower1 });
+                }
+
+                for (size_t i = 0; i < centers.size(); ++i) {
+                    const double radius = radii[i];
+                    if (radius <= 1e-6) {
+                        continue;
+                    }
+                    addPositiveWindingCircle(centers[i], radius);
+                }
+            } else {
+                path.moveTo(centerPieces.front()[0]);
+                for (const auto& piece : centerPieces) {
+                    path.cubicTo(piece[1], piece[2], piece[3]);
+                }
+            }
+        } else {
+            path.moveTo(PointF());
+            path.cubicTo(p3 - thick, p4 - thick, p2);
+            if (slurSeg->slur()->styleType() == SlurStyleType::Solid) {
+                path.cubicTo(p4 + thick, p3 + thick, PointF());
+            }
+        }
+    } else {
+        slurSeg->setAdvancedAnchorPositions({});
+        slurSeg->setAdvancedAnchorCurves({});
+        path.moveTo(PointF());
+        path.cubicTo(p3 - thick, p4 - thick, p2);
+        if (slurSeg->slur()->styleType() == SlurStyleType::Solid) {
+            path.cubicTo(p4 + thick, p3 + thick, PointF());
+        }
     }
 
     path = toSystemCoordinates.map(path);
@@ -3212,6 +3416,35 @@ void SlurTieLayout::fillShape(SlurTieSegment* slurTieSeg, double slurTieLengthIn
     int nbShapes = round(5.0 * slurTieLengthInSp);
     nbShapes = std::max(nbShapes, 20);
     nbShapes = std::min(nbShapes, 50);
+
+    if (slurTieSeg->isSlurSegment() && toSlurSegment(slurTieSeg)->slur()->advancedEnabled()
+        && toSlurSegment(slurTieSeg)->advancedAnchorCount() > 2) {
+        const SlurSegment* slurSegment = toSlurSegment(slurTieSeg);
+        const auto& curves = slurSegment->advancedAnchorCurves();
+        const int segmentCount = static_cast<int>(curves.size());
+        const int samplesPerSegment = std::max(4, nbShapes / segmentCount);
+        PointF previousPoint = startPoint;
+        for (int segmentIndex = 0; segmentIndex < segmentCount; ++segmentIndex) {
+            const auto& curve = curves[size_t(segmentIndex)];
+            const CubicBezier bezier(curve[0], curve[1], curve[2], curve[3]);
+            for (int sample = 1; sample <= samplesPerSegment; ++sample) {
+                const double t = double(sample) / double(samplesPerSegment);
+                const double percent = (double(segmentIndex) + t) / double(segmentCount);
+                const PointF point = bezier.pointAtPercent(t);
+                RectF rect = RectF(previousPoint, point).normalized();
+                const double thickness = (1 - 2 * std::abs(0.5 - percent)) * midThickness;
+                if (rect.height() < thickness) {
+                    const double adjust = (thickness - rect.height()) * 0.5;
+                    rect.adjust(0.0, -adjust, 0.0, adjust);
+                }
+                shape.add(rect, slurTieSeg);
+                previousPoint = point;
+            }
+        }
+        slurTieSeg->mutldata()->setShape(shape);
+        return;
+    }
+
     const CubicBezier b(startPoint, slurTieSeg->ups(Grip::BEZIER1).pos(), slurTieSeg->ups(Grip::BEZIER2).pos(),
                         slurTieSeg->ups(Grip::END).pos());
     for (int i = 1; i <= nbShapes; i++) {

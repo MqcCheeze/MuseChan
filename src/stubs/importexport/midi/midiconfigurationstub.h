@@ -46,5 +46,6 @@ public:
 
     bool isMidiExportRpns() const override;
     void setIsMidiExportRpns(bool exportRpns) override;
+
 };
 }

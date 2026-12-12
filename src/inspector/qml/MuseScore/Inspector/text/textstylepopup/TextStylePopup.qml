@@ -395,12 +395,45 @@ AbstractElementPopup {
                         measureUnitsSymbol: qsTrc("global", "li")
 
                         decimals: 2
-                        step: 0.1
+                        step: 1
                         minValue: 0
                         maxValue: 10
 
                         onValueEditingFinished: function (newValue) {
                             textStyleModel.textSettingsModel.textLineSpacing.value = newValue;
+                        }
+                    }
+                }
+
+                RowLayout {
+                    spacing: root.elementSpacing
+
+                    StyledTextLabel {
+                        width: 2 * root.elementSize + root.elementSpacing
+                        horizontalAlignment: Text.AlignLeft
+                        text: qsTrc("inspector", "Horizontal spacing:")
+                    }
+
+                    IncrementalPropertyControl {
+                        id: letterSpacingSpinBox
+
+                        navigation.name: "letterSpacingSpinBox"
+                        navigation.panel: textStyleSettingsNavPanel
+                        navigation.row: lineSpacingSpinBox.navigation.row + 1
+                        navigation.accessible.name: qsTrc("inspector", "Horizontal text spacing")
+
+                        Layout.preferredWidth: 2 * root.elementSize + root.elementSpacing
+
+                        currentValue: textStyleModel.textSettingsModel.textLetterSpacing.value
+                        measureUnitsSymbol: "%"
+
+                        decimals: 2
+                        step: 1
+                        minValue: -100
+                        maxValue: 1000
+
+                        onValueEditingFinished: function(newValue) {
+                            textStyleModel.textSettingsModel.textLetterSpacing.value = newValue;
                         }
                     }
                 }
@@ -464,7 +497,7 @@ AbstractElementPopup {
 
                     navigation.name: "framePopupButton"
                     navigation.panel: textStyleSettingsNavPanel
-                    navigation.row: lineSpacingSpinBox.navigation.row + 1
+                    navigation.row: letterSpacingSpinBox.navigation.row + 1
 
                     visible: !textStyleModel.textSettingsModel.isDynamicSpecificSettings
 

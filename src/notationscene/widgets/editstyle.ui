@@ -12506,10 +12506,10 @@ followed by dashes</string>
                 </rect>
                </property>
                <layout class="QGridLayout" name="gridLayout_30">
-                <item row="8" column="1">
+                <item row="9" column="1">
                  <widget class="mu::notation::AlignSelect" name="textStyleAlign" native="true"/>
                 </item>
-                <item row="11" column="0">
+                <item row="12" column="0">
                  <widget class="QLabel" name="label_202">
                   <property name="text">
                    <string>Frame:</string>
@@ -12548,7 +12548,7 @@ followed by dashes</string>
                   </property>
                  </widget>
                 </item>
-                <item row="11" column="1">
+                <item row="12" column="1">
                  <widget class="QComboBox" name="textStyleFrameType">
                   <item>
                    <property name="text">
@@ -12567,7 +12567,7 @@ followed by dashes</string>
                   </item>
                  </widget>
                 </item>
-                <item row="6" column="0" colspan="3">
+                <item row="7" column="0" colspan="3">
                  <widget class="QGroupBox" name="groupBox_musicalSymbols">
                   <property name="title">
                    <string>Musical symbols</string>
@@ -12664,7 +12664,7 @@ followed by dashes</string>
                   </property>
                  </widget>
                 </item>
-                <item row="5" column="2">
+                <item row="6" column="2">
                  <widget class="QToolButton" name="resetTupletUseSymbols">
                   <property name="toolTip">
                    <string>Reset to default</string>
@@ -12690,7 +12690,7 @@ followed by dashes</string>
                   </property>
                  </widget>
                 </item>
-                <item row="9" column="0">
+                <item row="10" column="0">
                  <widget class="QLabel" name="textStyleColorLabel">
                   <property name="text">
                    <string>Color:</string>
@@ -12700,7 +12700,30 @@ followed by dashes</string>
                   </property>
                  </widget>
                 </item>
+                <item row="4" column="0">
+                 <widget class="QLabel" name="labelTextStyleLetterSpacing">
+                  <property name="text"><string>Horizontal spacing:</string></property>
+                  <property name="buddy"><cstring>textStyleLetterSpacing</cstring></property>
+                 </widget>
+                </item>
+                <item row="4" column="1">
+                 <widget class="QDoubleSpinBox" name="textStyleLetterSpacing">
+                  <property name="keyboardTracking"><bool>false</bool></property>
+                  <property name="suffix"><string>%</string></property>
+                  <property name="decimals"><number>2</number></property>
+                  <property name="minimum"><double>-100.000000000000000</double></property>
+                  <property name="maximum"><double>1000.000000000000000</double></property>
+                  <property name="singleStep"><double>1.000000000000000</double></property>
+                 </widget>
+                </item>
                 <item row="4" column="2">
+                 <widget class="QToolButton" name="resetTextStyleLetterSpacing">
+                  <property name="toolTip"><string>Reset to default</string></property>
+                  <property name="accessibleName"><string>Reset 'Horizontal spacing' value</string></property>
+                  <property name="text"><string notr="true"/></property>
+                 </widget>
+                </item>
+                <item row="5" column="2">
                  <widget class="QToolButton" name="resetTextStyleSpatiumDependent">
                   <property name="toolTip">
                    <string>Reset to default</string>
@@ -12726,7 +12749,7 @@ followed by dashes</string>
                   </property>
                  </widget>
                 </item>
-                <item row="10" column="0">
+                <item row="11" column="0">
                  <widget class="QLabel" name="label_186">
                   <property name="text">
                    <string>Offset:</string>
@@ -12736,14 +12759,14 @@ followed by dashes</string>
                   </property>
                  </widget>
                 </item>
-                <item row="4" column="0" colspan="2">
+                <item row="5" column="0" colspan="2">
                  <widget class="QCheckBox" name="textStyleSpatiumDependent">
                   <property name="text">
                    <string>Follow staff size</string>
                   </property>
                  </widget>
                 </item>
-                <item row="10" column="2">
+                <item row="11" column="2">
                  <widget class="QToolButton" name="resetTextStyleOffset">
                   <property name="toolTip">
                    <string>Reset to default</string>
@@ -12756,7 +12779,7 @@ followed by dashes</string>
                   </property>
                  </widget>
                 </item>
-                <item row="8" column="2">
+                <item row="9" column="2">
                  <widget class="QToolButton" name="resetTextStyleAlign">
                   <property name="toolTip">
                    <string>Reset to default</string>
@@ -12769,7 +12792,7 @@ followed by dashes</string>
                   </property>
                  </widget>
                 </item>
-                <item row="9" column="1">
+                <item row="10" column="1">
                  <widget class="Awl::ColorLabel" name="textStyleColor"/>
                 </item>
                 <item row="3" column="2">
@@ -12795,7 +12818,7 @@ followed by dashes</string>
                   </property>
                  </widget>
                 </item>
-                <item row="8" column="0">
+                <item row="9" column="0">
                  <widget class="QLabel" name="label_210">
                   <property name="text">
                    <string>Align:</string>
@@ -12815,14 +12838,14 @@ followed by dashes</string>
                   </property>
                  </widget>
                 </item>
-                <item row="10" column="1">
+                <item row="11" column="1">
                  <widget class="mu::notation::OffsetSelect" name="textStyleOffset" native="true">
                   <property name="focusPolicy">
                    <enum>Qt::FocusPolicy::StrongFocus</enum>
                   </property>
                  </widget>
                 </item>
-                <item row="9" column="2">
+                <item row="10" column="2">
                  <widget class="QToolButton" name="resetTextStyleColor">
                   <property name="toolTip">
                    <string>Reset to default</string>
@@ -12835,10 +12858,10 @@ followed by dashes</string>
                   </property>
                  </widget>
                 </item>
-                <item row="7" column="1">
+                <item row="8" column="1">
                  <widget class="mu::notation::FontStyleSelect" name="textStyleFontStyle" native="true"/>
                 </item>
-                <item row="5" column="0" colspan="2">
+                <item row="6" column="0" colspan="2">
                  <widget class="QCheckBox" name="tupletUseSymbols">
                   <property name="text">
                    <string>Use musical symbols font for tuplet numbers</string>
@@ -12881,7 +12904,7 @@ followed by dashes</string>
                   </property>
                  </widget>
                 </item>
-                <item row="7" column="0">
+                <item row="8" column="0">
                  <widget class="QLabel" name="label_209">
                   <property name="text">
                    <string>Style:</string>
@@ -12904,7 +12927,7 @@ followed by dashes</string>
                   </property>
                  </widget>
                 </item>
-                <item row="11" column="2">
+                <item row="12" column="2">
                  <widget class="QToolButton" name="resetTextStyleFrameType">
                   <property name="toolTip">
                    <string>Reset to default</string>
@@ -12917,7 +12940,7 @@ followed by dashes</string>
                   </property>
                  </widget>
                 </item>
-                <item row="12" column="0" colspan="3">
+                <item row="13" column="0" colspan="3">
                  <widget class="QWidget" name="frameWidget" native="true">
                   <layout class="QGridLayout" name="gridLayout_43">
                    <property name="leftMargin">
@@ -13723,6 +13746,7 @@ followed by dashes</string>
   <tabstop>textStyleFontSize</tabstop>
   <tabstop>resetTextStyleFontSize</tabstop>
   <tabstop>textStyleLineSpacing</tabstop>
+  <tabstop>textStyleLetterSpacing</tabstop>
   <tabstop>resetTextStyleLineSpacing</tabstop>
   <tabstop>textStyleSpatiumDependent</tabstop>
   <tabstop>resetTextStyleSpatiumDependent</tabstop>

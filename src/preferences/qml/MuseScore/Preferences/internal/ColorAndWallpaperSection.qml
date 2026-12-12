@@ -41,16 +41,24 @@ BaseSection {
     property alias wallpapersDir: wallpaperPicker.dir
     property alias wallpaperFilter: wallpaperPicker.filter
 
+    property bool imageFillVisible: false
+    property bool imageFill: false
+    property bool imageOpacityVisible: false
+    property int imageOpacity: 100
+    readonly property bool hasWallpaperImage: !root.useColor && root.wallpaperPath !== ""
+
     property alias opacityOverride: gridSection.opacity
 
     signal useColorChangeRequested(var newValue)
     signal colorChangeRequested(var newColor)
     signal wallpaperPathChangeRequested(var newWallpaperPath)
+    signal imageFillChangeRequested(bool newValue)
+    signal imageOpacityChangeRequested(int newValue)
 
     GridLayout {
         id: gridSection
 
-        rows: 2
+        rows: imageOpacityVisible ? 4 : (imageFillVisible ? 3 : 2)
         columns: 2
 
         rowSpacing: root.rowSpacing
@@ -120,5 +128,52 @@ BaseSection {
                 root.wallpaperPathChangeRequested(newPath)
             }
         }
+
+        CheckBox {
+            id: imageFillCheckBox
+
+            Layout.row: root.imageFillVisible ? 2 : 0
+            Layout.column: 0
+
+            visible: root.imageFillVisible
+            enabled: root.hasWallpaperImage
+            checked: root.imageFill
+            text: qsTrc("preferences", "Image Fill")
+
+            navigation.name: "ImageFillBox"
+            navigation.panel: root.navigation
+            navigation.row: root.navigationRowStart + 2
+            navigation.column: 0
+
+            onClicked: {
+                root.imageFillChangeRequested(!checked)
+            }
+        }
+
+        IncrementalPropertyControlWithTitle {
+            id: imageOpacityControl
+
+            Layout.row: root.imageOpacityVisible ? 3 : 0
+            Layout.column: 0
+            Layout.columnSpan: 2
+
+            visible: root.imageOpacityVisible
+            enabled: root.hasWallpaperImage
+            title: qsTrc("preferences", "Opacity")
+            columnWidth: root.columnWidth
+            currentValue: root.imageOpacity
+            minValue: 0
+            maxValue: 100
+            measureUnitsSymbol: "%"
+
+            navigation.name: "ImageOpacityControl"
+            navigation.panel: root.navigation
+            navigation.row: root.navigationRowStart + 3
+
+            onValueEdited: function(value) {
+                root.imageOpacityChangeRequested(value)
+            }
+        }
+
     }
 }

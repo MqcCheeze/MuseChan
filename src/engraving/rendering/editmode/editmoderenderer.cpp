@@ -26,7 +26,9 @@
 #include "dom/engravingitem.h"
 #include "dom/barline.h"
 #include "dom/dynamic.h"
+#include "dom/ottava.h"
 #include "dom/slurtie.h"
+#include "dom/slur.h"
 #include "dom/textbase.h"
 #include "editing/textedit.h"
 #include "rendering/score/tdraw.h"
@@ -83,6 +85,9 @@ void EditModeRenderer::drawItem(const EngravingItem* item, muse::draw::Painter* 
         break;
     case ElementType::MMREST_RANGE:
         drawTextBase(item_cast<const TextBase*>(item), painter, ed, currentViewScaling, opt);
+        break;
+    case ElementType::OTTAVA_SEGMENT:
+        drawOttavaSegment(item_cast<const OttavaSegment*>(item), painter, ed, currentViewScaling, opt);
         break;
     case ElementType::MARKER:
         drawTextBase(item_cast<const TextBase*>(item), painter, ed, currentViewScaling, opt);
@@ -144,6 +149,20 @@ void EditModeRenderer::drawEngravingItem(const EngravingItem* item, muse::draw::
             : item->configuration()->defaultColor(), 0.0);
     painter->setPen(pen);
     for (int i = 0; i < ed.grips; ++i) {
+        if (item->isSlurSegment() && toSlurSegment(item)->slur()->advancedEnabled() && Grip(i) == Grip::SHOULDER) {
+            continue;
+        }
+        if (item->isSlurSegment() && toSlurSegment(item)->slur()->advancedEnabled()) {
+            const SlurSegment* slurSegment = toSlurSegment(item);
+            const int angleGripStart = int(Grip::GRIPS) + slurSegment->advancedAnchorCount() - 2;
+            if (i >= angleGripStart) {
+                const int angleOrdinal = i - angleGripStart;
+                const int angleAnchor = angleOrdinal == 0 ? -2 : angleOrdinal - 1;
+                if (angleAnchor != slurSegment->activeAdvancedAnchor()) {
+                    continue;
+                }
+            }
+        }
         if (Grip(i) == ed.curGrip) {
             painter->setBrush(item->configuration()->scoreGreyColor());
         } else {
@@ -183,9 +202,81 @@ void EditModeRenderer::drawDynamic(const Dynamic* item, muse::draw::Painter* pai
     drawEngravingItem(item, painter, ed, currentViewScaling, opt);
 }
 
+void EditModeRenderer::drawOttavaSegment(const OttavaSegment* item, muse::draw::Painter* painter, const EditData& ed,
+                                         double currentViewScaling, const PaintOptions& opt)
+{
+    if (item->ottava()->advancedEnabled() && item->gripsCount() > item->advancedGripStart()) {
+        const int anchorGripStart = item->advancedGripStart();
+        PolygonF anchorLine(size_t(item->gripsCount() - anchorGripStart + 2));
+        anchorLine[0] = PointF(ed.grip[int(Grip::START)].center());
+        for (int i = anchorGripStart; i < item->gripsCount(); ++i) {
+            anchorLine[size_t(i - anchorGripStart + 1)] = PointF(ed.grip[i].center());
+        }
+        anchorLine.back() = PointF(ed.grip[int(Grip::END)].center());
+        painter->setPen(Pen(item->configuration()->scoreGreyColor(), 0.0));
+        painter->drawPolyline(anchorLine);
+    }
+    drawEngravingItem(item, painter, ed, currentViewScaling, opt);
+}
+
 void EditModeRenderer::drawSlurTieSegment(const SlurTieSegment* item, muse::draw::Painter* painter, const EditData& ed,
                                           double currentViewScaling, const PaintOptions& opt)
 {
+    if (item->isLaissezVibSegment()) {
+        drawEngravingItem(item, painter, ed, currentViewScaling, opt);
+        return;
+    }
+
+    if (item->isSlurSegment() && toSlurSegment(item)->slur()->advancedEnabled()) {
+        const SlurSegment* slurSegment = toSlurSegment(item);
+        painter->setPen(Pen(item->configuration()->scoreGreyColor(), 0.0));
+        painter->drawLine(ed.grip[int(Grip::START)].center(), ed.grip[int(Grip::BEZIER1)].center());
+        painter->drawLine(ed.grip[int(Grip::BEZIER2)].center(), ed.grip[int(Grip::END)].center());
+        if (slurSegment->advancedAnchorCount() > 2) {
+            PolygonF anchorLine(slurSegment->advancedAnchorCount());
+            anchorLine[0] = PointF(ed.grip[int(Grip::BEZIER1)].center());
+            for (int i = 2; i < slurSegment->advancedAnchorCount(); ++i) {
+                anchorLine[i - 1] = PointF(ed.grip[int(Grip::GRIPS) + i - 2].center());
+            }
+            anchorLine[slurSegment->advancedAnchorCount() - 1] = PointF(ed.grip[int(Grip::BEZIER2)].center());
+            painter->drawPolyline(anchorLine);
+        } else {
+            painter->drawLine(ed.grip[int(Grip::BEZIER1)].center(), ed.grip[int(Grip::BEZIER2)].center());
+        }
+        const int activeAnchor = slurSegment->activeAdvancedAnchor();
+        if (activeAnchor >= -2 && activeAnchor <= slurSegment->advancedAnchorCount() && activeAnchor != -1) {
+            auto anchorGripIndex = [&](int index) {
+                return index < 0 ? int(Grip::START)
+                       : index >= slurSegment->advancedAnchorCount() ? int(Grip::END)
+                       : index == 0 ? int(Grip::BEZIER1)
+                       : index == 1 ? int(Grip::BEZIER2)
+                       : int(Grip::GRIPS) + index - 2;
+            };
+            const PointF anchor = ed.grip[anchorGripIndex(activeAnchor)].center();
+            const PointF previous = activeAnchor == -2 ? anchor
+                                    : ed.grip[anchorGripIndex(activeAnchor - 1)].center();
+            const PointF next = activeAnchor == -2
+                                ? ed.grip[int(Grip::BEZIER1)].center()
+                                : activeAnchor == slurSegment->advancedAnchorCount() ? anchor
+                                : ed.grip[anchorGripIndex(activeAnchor + 1)].center();
+            PointF tangent = next - previous;
+            const double tangentLength = std::hypot(tangent.x(), tangent.y());
+            if (tangentLength > 1e-6) {
+                tangent /= tangentLength;
+            } else {
+                tangent = PointF(1.0, 0.0);
+            }
+            const double guideLength = slurSegment->spatium() * 1.5;
+            painter->drawLine(anchor, anchor + tangent * guideLength);
+            const int angleGripOrdinal = activeAnchor == -2 ? 0 : activeAnchor + 1;
+            const int angleGrip = int(Grip::GRIPS) + slurSegment->advancedAnchorCount() - 2 + angleGripOrdinal;
+            const PointF angleHandle = ed.grip[angleGrip].center();
+            painter->drawLine(anchor, angleHandle);
+        }
+        drawEngravingItem(item, painter, ed, currentViewScaling, opt);
+        return;
+    }
+
     PolygonF polygon(7);
     polygon[0] = PointF(ed.grip[int(Grip::START)].center());
     polygon[1] = PointF(ed.grip[int(Grip::BEZIER1)].center());

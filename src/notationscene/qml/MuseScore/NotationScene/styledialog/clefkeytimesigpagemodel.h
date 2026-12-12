@@ -84,6 +84,7 @@ class ClefKeyTimeSigPageModel : public AbstractStyleDialogModel
 
     Q_PROPERTY(mu::notation::StyleItem * keySigNaturals READ keySigNaturals CONSTANT)
     Q_PROPERTY(mu::notation::StyleItem * keySigShowNaturalsChangingSharpsFlats READ keySigShowNaturalsChangingSharpsFlats CONSTANT)
+    Q_PROPERTY(mu::notation::StyleItem * keySigAccidentalSpacing READ keySigAccidentalSpacing CONSTANT)
 
     QML_ELEMENT
 
@@ -146,5 +147,6 @@ public:
 
     StyleItem* keySigNaturals() const;
     StyleItem* keySigShowNaturalsChangingSharpsFlats() const;
+    StyleItem* keySigAccidentalSpacing() const;
 };
 }

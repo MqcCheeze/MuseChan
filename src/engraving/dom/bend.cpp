@@ -94,6 +94,7 @@ Font Bend::font(double sp) const
     f.setItalic(m_fontStyle & FontStyle::Italic);
     f.setUnderline(m_fontStyle & FontStyle::Underline);
     f.setStrike(m_fontStyle & FontStyle::Strike);
+    f.setLetterSpacing(style().styleD(Sid::bendLetterSpacing));
     double m = m_fontSize;
     m *= sp / defaultSpatium();
 

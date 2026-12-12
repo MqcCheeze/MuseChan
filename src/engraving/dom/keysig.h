@@ -67,6 +67,8 @@ public:
 
     bool showCourtesy() const { return m_showCourtesy; }
     void setShowCourtesy(bool v) { m_showCourtesy = v; }
+    Spatium accidentalSpacing() const { return m_accidentalSpacing; }
+    void setAccidentalSpacing(Spatium value) { m_accidentalSpacing = value; }
 
     KeyMode mode() const { return m_sig.mode(); }
     void setMode(KeyMode v) { m_sig.setMode(v); }
@@ -105,6 +107,7 @@ private:
     void addLayout(SymId sym, int line);
 
     bool m_showCourtesy;
+    Spatium m_accidentalSpacing;
     bool m_hideNaturals;       // used in layout to override score style (needed for the Continuous panel)
     KeySigEvent m_sig;
 };

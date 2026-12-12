@@ -108,9 +108,15 @@ RetVal<muse::io::path_t> OpenSaveProjectScenario::askLocalPath(INotationProjectP
     }
 
     muse::io::path_t defaultPath = configuration()->defaultSavingFilePath(project, filenameAddition);
+    if ((saveMode == SaveMode::SaveAs && io::suffix(project->path()) == engraving::MSCZ)
+        || (project->isNewlyCreated() && io::suffix(defaultPath) == engraving::MSCZ)) {
+        defaultPath = io::dirpath(defaultPath)
+                      .appendingComponent(io::filename(defaultPath, false))
+                      .appendingSuffix(engraving::MSCZCHAN);
+    }
 
     std::vector<std::string> filter {
-        muse::trc("project", "MuseScore file") + " (*.mscz)",
+        muse::trc("project", "MuseScore file") + " (*.mscz *.msczchan)",
         muse::trc("project", "Uncompressed MuseScore folder (experimental)")
 #ifdef Q_OS_MAC
         + " (*)"

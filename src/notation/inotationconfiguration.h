@@ -66,6 +66,12 @@ public:
     virtual bool foregroundUseColor() const = 0;
     virtual void setForegroundUseColor(bool value) = 0;
 
+    virtual bool foregroundImageFill() const = 0;
+    virtual void setForegroundImageFill(bool value) = 0;
+
+    virtual int foregroundImageOpacity() const = 0;
+    virtual void setForegroundImageOpacity(int value) = 0;
+
     virtual void resetForeground() = 0;
 
     virtual muse::async::Notification foregroundChanged() const = 0;

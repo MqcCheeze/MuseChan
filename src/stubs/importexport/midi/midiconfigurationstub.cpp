@@ -81,3 +81,4 @@ void MidiConfigurationStub::setIsMidiExportRpns(bool)
 {
     NOT_IMPLEMENTED;
 }
+

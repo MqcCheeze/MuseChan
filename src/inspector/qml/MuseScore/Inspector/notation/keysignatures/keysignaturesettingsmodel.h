@@ -34,6 +34,7 @@ class KeySignatureSettingsModel : public AbstractInspectorModel
 
     Q_PROPERTY(mu::inspector::PropertyItem * hasToShowCourtesy READ hasToShowCourtesy CONSTANT)
     Q_PROPERTY(mu::inspector::PropertyItem * mode READ mode CONSTANT)
+    Q_PROPERTY(mu::inspector::PropertyItem * accidentalSpacing READ accidentalSpacing CONSTANT)
 public:
     explicit KeySignatureSettingsModel(QObject* parent, const muse::modularity::ContextPtr& iocCtx, IElementRepositoryService* repository);
 
@@ -44,9 +45,11 @@ public:
 
     PropertyItem* hasToShowCourtesy() const;
     PropertyItem* mode() const;
+    PropertyItem* accidentalSpacing() const;
 
 private:
     PropertyItem* m_hasToShowCourtesy = nullptr;
     PropertyItem* m_mode = nullptr;
+    PropertyItem* m_accidentalSpacing = nullptr;
 };
 }

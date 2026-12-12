@@ -106,6 +106,10 @@ public:
     double pointSizeF() const;
     void setPointSizeF(double s);
 
+    // Tracking as a percentage of an em.
+    double letterSpacing() const;
+    void setLetterSpacing(double spacing);
+
     int pixelSize() const;
     void setPixelSize(int s);
 
@@ -142,6 +146,7 @@ private:
     FontFamily m_family;
     Type m_type = Type::Undefined;
     double m_pointSizeF = -1.0;
+    double m_letterSpacing = 0.0;
     int m_pixelSize = -1;
     Weight m_weight = Weight::Normal;
     muse::Flags<Style> m_style{ Style::Normal };

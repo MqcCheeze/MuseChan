@@ -50,6 +50,7 @@ public:
     bool isMidiExportRpns() const override;
     void setIsMidiExportRpns(bool exportRpns) override;
 
+
 private:
     muse::async::Channel<int> m_midiShortestNoteChanged;
     muse::async::Channel<bool> m_roundTempoChanged;

@@ -170,7 +170,9 @@ void SlurTieSegment::spatiumChanged(double oldValue, double newValue)
 
 std::vector<PointF> SlurTieSegment::gripsPositions(const EditData&) const
 {
-    const int ngrips = gripsCount();
+    // These are the six fixed slur/tie grips. SlurSegment may append dynamic
+    // advanced anchors in its override.
+    const int ngrips = int(Grip::GRIPS);
     std::vector<PointF> grips(ngrips);
 
     const PointF p(pagePos());

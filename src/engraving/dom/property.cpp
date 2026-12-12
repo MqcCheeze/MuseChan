@@ -69,7 +69,9 @@ static constexpr PropertyMetaData propertyList[] = {
     { Pid::SHOW_IF_ENTIRE_SYSTEM_EMPTY,         P_TYPE::BOOL,                      PropertyGroup::APPEARANCE, false, "showIfEntireSystemEmpty",         QT_TRANSLATE_NOOP("engraving/propertyName", "show if entire system empty") },
     { Pid::SHOW_COURTESY,                       P_TYPE::BOOL,                      PropertyGroup::APPEARANCE, false, "showCourtesySig",                 QT_TRANSLATE_NOOP("engraving/propertyName", "show courtesy") },
     { Pid::KEYSIG_MODE,                         P_TYPE::KEY_MODE,                  PropertyGroup::APPEARANCE, false, "keysig_mode",                     QT_TRANSLATE_NOOP("engraving/propertyName", "key signature mode") },
+    { Pid::KEYSIG_ACCIDENTAL_SPACING,            P_TYPE::SPATIUM,                   PropertyGroup::APPEARANCE, false, "keySigAccidentalSpacing",        QT_TRANSLATE_NOOP("engraving/propertyName", "accidental spacing") },
     { Pid::SLUR_STYLE_TYPE,                     P_TYPE::SLUR_STYLE_TYPE,           PropertyGroup::APPEARANCE, false, "lineType",                        QT_TRANSLATE_NOOP("engraving/propertyName", "line type") },
+    { Pid::SLUR_ADVANCED_ENABLED,                P_TYPE::BOOL,                      PropertyGroup::APPEARANCE, false, "slurAdvanced",                    QT_TRANSLATE_NOOP("engraving/propertyName", "enable advanced slur") },
     { Pid::PITCH,                               P_TYPE::INT,                       PropertyGroup::NONE,       true,  "pitch",                           QT_TRANSLATE_NOOP("engraving/propertyName", "pitch") },
     { Pid::CENT_OFFSET,                         P_TYPE::REAL,                      PropertyGroup::NONE,       true,  "centOffset",                      QT_TRANSLATE_NOOP("engraving/propertyName", "cent offset") },
 
@@ -186,6 +188,7 @@ static constexpr PropertyMetaData propertyList[] = {
 
     { Pid::OTTAVA_TYPE,                         P_TYPE::INT,                       PropertyGroup::APPEARANCE, true,  "subtype",                         QT_TRANSLATE_NOOP("engraving/propertyName", "ottava type") },
     { Pid::NUMBERS_ONLY,                        P_TYPE::BOOL,                      PropertyGroup::APPEARANCE, false, "numbersOnly",                     QT_TRANSLATE_NOOP("engraving/propertyName", "numbers only") },
+    { Pid::OTTAVA_ADVANCED_ENABLED,              P_TYPE::BOOL,                      PropertyGroup::APPEARANCE, false, "advancedOttava",                  QT_TRANSLATE_NOOP("engraving/propertyName", "enable advanced ottava") },
     { Pid::TRILL_TYPE,                          P_TYPE::INT,                       PropertyGroup::APPEARANCE, false, "subtype",                         QT_TRANSLATE_NOOP("engraving/propertyName", "trill type") },
     { Pid::VIBRATO_TYPE,                        P_TYPE::INT,                       PropertyGroup::APPEARANCE, false, "subtype",                         QT_TRANSLATE_NOOP("engraving/propertyName", "vibrato type") },
     { Pid::HAIRPIN_CIRCLEDTIP,                  P_TYPE::BOOL,                      PropertyGroup::APPEARANCE, false, "hairpinCircledTip",               QT_TRANSLATE_NOOP("engraving/propertyName", "hairpin with circled tip") },
@@ -330,6 +333,7 @@ static constexpr PropertyMetaData propertyList[] = {
     { Pid::FONT_SIZE,                           P_TYPE::REAL,                      PropertyGroup::TEXT,       false, "size",                            QT_TRANSLATE_NOOP("engraving/propertyName", "size") },
     { Pid::FONT_STYLE,                          P_TYPE::INT,                       PropertyGroup::TEXT,       false, "fontStyle",                       QT_TRANSLATE_NOOP("engraving/propertyName", "font style") },
     { Pid::TEXT_LINE_SPACING,                   P_TYPE::REAL,                      PropertyGroup::TEXT,       false, "textLineSpacing",                 QT_TRANSLATE_NOOP("engraving/propertyName", "user line distancing") },
+    { Pid::TEXT_LETTER_SPACING,                 P_TYPE::REAL,                      PropertyGroup::TEXT,       false, "textLetterSpacing",               QT_TRANSLATE_NOOP("engraving/propertyName", "letter spacing") },
 
     { Pid::FRAME_TYPE,                          P_TYPE::INT,                       PropertyGroup::APPEARANCE, false, "frameType",                       QT_TRANSLATE_NOOP("engraving/propertyName", "frame type") },
     { Pid::FRAME_WIDTH,                         P_TYPE::SPATIUM,                   PropertyGroup::APPEARANCE, false, "frameWidth",                      QT_TRANSLATE_NOOP("engraving/propertyName", "frame width") },
@@ -436,8 +440,10 @@ static constexpr PropertyMetaData propertyList[] = {
     { Pid::ARPEGGIO_SPAN,                       P_TYPE::INT,                       PropertyGroup::NONE,       true,  "arpeggioSpan",                    QT_TRANSLATE_NOOP("engraving/propertyName", "arpeggio span") },
 
     { Pid::BRACKET_HOOK_LEN,                    P_TYPE::SPATIUM,                   PropertyGroup::APPEARANCE, true,  "bracketHookLen",                  QT_TRANSLATE_NOOP("engraving/propertyName", "bracket hook length") },
+    { Pid::BRACKET_VERTICAL_LEN,                P_TYPE::SPATIUM,                   PropertyGroup::APPEARANCE, true,  "bracketVerticalLen",              QT_TRANSLATE_NOOP("engraving/propertyName", "bracket vertical length") },
     { Pid::BRACKET_HOOK_POS,                    P_TYPE::DIRECTION_V,               PropertyGroup::NONE,       true,  "bracketHookPos",                  QT_TRANSLATE_NOOP("engraving/propertyName", "bracket hook position") },
     { Pid::BRACKET_RIGHT_SIDE,                  P_TYPE::BOOL,                      PropertyGroup::NONE,       true,  "bracketRightSide",                QT_TRANSLATE_NOOP("engraving/propertyName", "bracket right side") },
+    { Pid::BRACKET_AVOID_MORE_ELEMENTS,         P_TYPE::BOOL,                      PropertyGroup::NONE,       true,  "bracketAvoidMoreElements",        QT_TRANSLATE_NOOP("engraving/propertyName", "avoid more elements") },
 
 
     { Pid::BEND_TYPE,                           P_TYPE::INT,                       PropertyGroup::APPEARANCE, true,  "bendType",                        QT_TRANSLATE_NOOP("engraving/propertyName", "bend type") },

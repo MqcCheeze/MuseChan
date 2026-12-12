@@ -123,6 +123,8 @@ PreferencesPage {
             colorAndWallpaper.useColor: appearanceModel.foregroundUseColor
             colorAndWallpaper.color: appearanceModel.foregroundColor
             colorAndWallpaper.wallpaperPath: appearanceModel.foregroundWallpaperPath
+            imageFill: appearanceModel.foregroundImageFill
+            imageOpacity: appearanceModel.foregroundImageOpacity
             colorAndWallpaper.wallpapersDir: appearanceModel.wallpapersDir()
             colorAndWallpaper.wallpaperFilter: appearanceModel.wallpaperPathFilter()
 
@@ -147,6 +149,14 @@ PreferencesPage {
 
             colorAndWallpaper.onWallpaperPathChangeRequested: function(newWallpaperPath) {
                 appearanceModel.foregroundWallpaperPath = newWallpaperPath
+            }
+
+            onImageFillChangeRequested: function(enable) {
+                appearanceModel.foregroundImageFill = enable
+            }
+
+            onImageOpacityChangeRequested: function(value) {
+                appearanceModel.foregroundImageOpacity = value
             }
 
             onFocusChanged: {

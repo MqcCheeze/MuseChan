@@ -60,6 +60,8 @@ class AppearancePreferencesModel : public QObject, public muse::Contextable, pub
     Q_PROPERTY(QColor foregroundColor READ foregroundColor WRITE setForegroundColor NOTIFY foregroundColorChanged)
     Q_PROPERTY(
         QString foregroundWallpaperPath READ foregroundWallpaperPath WRITE setForegroundWallpaperPath NOTIFY foregroundWallpaperPathChanged)
+    Q_PROPERTY(bool foregroundImageFill READ foregroundImageFill WRITE setForegroundImageFill NOTIFY foregroundImageFillChanged)
+    Q_PROPERTY(int foregroundImageOpacity READ foregroundImageOpacity WRITE setForegroundImageOpacity NOTIFY foregroundImageOpacityChanged)
 
     Q_PROPERTY(bool scoreInversionEnabled READ scoreInversionEnabled WRITE setScoreInversionEnabled NOTIFY invertScoreColorChanged)
     Q_PROPERTY(
@@ -104,6 +106,8 @@ public:
     bool foregroundUseColor() const;
     QColor foregroundColor() const;
     QString foregroundWallpaperPath() const;
+    bool foregroundImageFill() const;
+    int foregroundImageOpacity() const;
 
     bool scoreInversionEnabled() const;
     bool isOnlyInvertInDarkTheme() const;
@@ -128,6 +132,8 @@ public slots:
     void setForegroundUseColor(bool value);
     void setForegroundColor(const QColor& color);
     void setForegroundWallpaperPath(const QString& path);
+    void setForegroundImageFill(bool value);
+    void setForegroundImageOpacity(int value);
     void setScoreInversionEnabled(bool value);
     void setOnlyInvertInDarkTheme(bool value);
 
@@ -142,6 +148,8 @@ signals:
     void foregroundUseColorChanged();
     void foregroundColorChanged();
     void foregroundWallpaperPathChanged();
+    void foregroundImageFillChanged();
+    void foregroundImageOpacityChanged();
     void invertScoreColorChanged();
     void isOnlyInvertInDarkThemeChanged();
 

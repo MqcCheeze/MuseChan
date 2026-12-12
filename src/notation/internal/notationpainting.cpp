@@ -21,7 +21,10 @@
  */
 #include "notationpainting.h"
 
+#include <QPainter>
+#include <QPixmap>
 #include <QScreen>
+#include <QSize>
 
 #include "engraving/dom/score.h"
 
@@ -151,7 +154,51 @@ void NotationPainting::paintPageSheet(Painter* painter, const Page* page, const 
     } else {
         const QPixmap& wallpaper = configuration()->foregroundWallpaper();
         if (!wallpaper.isNull()) {
-            painter->drawTiledPixmap(pageRect, wallpaper);
+            const bool imageFill = configuration()->foregroundImageFill();
+            const int opacity = configuration()->foregroundImageOpacity();
+            const QPixmap* image = &wallpaper;
+
+            if (imageFill || opacity < 100) {
+                const QSize imageSize = imageFill
+                    ? QSize(qRound(pageRect.width()), qRound(pageRect.height()))
+                    : wallpaper.size();
+                const QString cacheKey = QStringLiteral("%1:%2x%3:%4:%5")
+                                             .arg(configuration()->foregroundWallpaperPath().toQString())
+                                             .arg(imageSize.width())
+                                             .arg(imageSize.height())
+                                             .arg(opacity)
+                                             .arg(imageFill);
+
+                if (m_cachedPageWallpaperKey != cacheKey) {
+                    QPixmap pageWallpaper = imageFill
+                        ? wallpaper.scaled(imageSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+                        : wallpaper;
+
+                    if (opacity < 100) {
+                        QPixmap imageWithOpacity(pageWallpaper.size());
+                        imageWithOpacity.fill(Qt::transparent);
+                        QPainter pixmapPainter(&imageWithOpacity);
+                        pixmapPainter.setOpacity(opacity / 100.0);
+                        pixmapPainter.drawPixmap(0, 0, pageWallpaper);
+                        pageWallpaper = std::move(imageWithOpacity);
+                    }
+
+                    m_cachedPageWallpaper = std::move(pageWallpaper);
+                    m_cachedPageWallpaperKey = cacheKey;
+                }
+
+                image = &m_cachedPageWallpaper;
+            }
+
+            if (opacity < 100) {
+                painter->fillRect(pageRect, configuration()->foregroundColor());
+            }
+
+            if (imageFill) {
+                painter->drawPixmap(pageRect.topLeft(), *image);
+            } else {
+                painter->drawTiledPixmap(pageRect, *image);
+            }
         } else {
             //! NOTE We can use the color from the configuration,
             //! but in this case I believe it is better to use the "unassigned" color

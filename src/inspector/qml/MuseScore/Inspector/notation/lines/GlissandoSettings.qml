@@ -82,6 +82,7 @@ Column {
     TextSection {
         titleText: qsTrc("inspector", "Text")
         propertyItem: root.model ? root.model.text : null
+        multiLine: true
 
         navigationPanel: root.navigationPanel
         navigationRowStart: showTextCheckBox.navigation.row + 1

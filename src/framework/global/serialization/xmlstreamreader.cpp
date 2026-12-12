@@ -43,21 +43,30 @@ XmlStreamReader::XmlStreamReader()
     m_xml = new Xml();
 }
 
-XmlStreamReader::XmlStreamReader(IODevice* device)
+XmlStreamReader::XmlStreamReader(bool preserveWhitespaceOnly)
+    : m_preserveWhitespaceOnly(preserveWhitespaceOnly)
+{
+    m_xml = new Xml();
+}
+
+XmlStreamReader::XmlStreamReader(IODevice* device, bool preserveWhitespaceOnly)
+    : m_preserveWhitespaceOnly(preserveWhitespaceOnly)
 {
     m_xml = new Xml();
     ByteArray data = device->readAll();
     setData(data);
 }
 
-XmlStreamReader::XmlStreamReader(const ByteArray& data)
+XmlStreamReader::XmlStreamReader(const ByteArray& data, bool preserveWhitespaceOnly)
+    : m_preserveWhitespaceOnly(preserveWhitespaceOnly)
 {
     m_xml = new Xml();
     setData(data);
 }
 
 #ifndef NO_QT_SUPPORT
-XmlStreamReader::XmlStreamReader(const QByteArray& data)
+XmlStreamReader::XmlStreamReader(const QByteArray& data, bool preserveWhitespaceOnly)
+    : m_preserveWhitespaceOnly(preserveWhitespaceOnly)
 {
     m_xml = new Xml();
     ByteArray ba = ByteArray::fromQByteArrayNoCopy(data);
@@ -110,6 +119,9 @@ void XmlStreamReader::setData(const ByteArray& data_)
                      | pugi::parse_declaration
                      | pugi::parse_doctype
                      | pugi::parse_comments;
+    if (m_preserveWhitespaceOnly) {
+        flags |= pugi::parse_ws_pcdata;
+    }
     m_xml->result = m_xml->doc.load_buffer(data.constData(), data.size(), flags);
 
     if (m_xml->result.status == pugi::status_ok) {
@@ -554,9 +566,13 @@ String XmlStreamReader::readText()
         String result;
         while (1) {
             switch (readNext()) {
-            case Characters:
-                result = nodeValue(m_xml);
+            case Characters: {
+                String text = nodeValue(m_xml);
+                if (result.isEmpty() || !text.trimmed().isEmpty()) {
+                    result = text;
+                }
                 break;
+            }
             case EndElement:
                 return result;
             case Comment:
@@ -577,9 +593,13 @@ AsciiStringView XmlStreamReader::readAsciiText()
         AsciiStringView result;
         while (1) {
             switch (readNext()) {
-            case Characters:
-                result = AsciiStringView(m_xml->node.value());
+            case Characters: {
+                String text = nodeValue(m_xml);
+                if (result.empty() || !text.trimmed().isEmpty()) {
+                    result = AsciiStringView(m_xml->node.value());
+                }
                 break;
+            }
             case EndElement:
                 return result;
             case Comment:

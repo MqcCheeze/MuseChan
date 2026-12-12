@@ -23,6 +23,7 @@
 #include "keysig.h"
 
 #include "types/typesconv.h"
+#include "style/style.h"
 
 #include "masterscore.h"
 #include "score.h"
@@ -38,6 +39,10 @@ using namespace mu;
 using namespace mu::engraving;
 
 namespace mu::engraving {
+static const ElementStyle keySigStyle {
+    { Sid::keySigAccidentalSpacing, Pid::KEYSIG_ACCIDENTAL_SPACING },
+};
+
 //---------------------------------------------------------
 //   KeySig
 //---------------------------------------------------------
@@ -47,6 +52,7 @@ KeySig::KeySig(Segment* s)
 {
     m_showCourtesy = true;
     m_hideNaturals = false;
+    initElementStyle(&keySigStyle);
 }
 
 KeySig::KeySig(const KeySig& k)
@@ -54,6 +60,7 @@ KeySig::KeySig(const KeySig& k)
 {
     m_showCourtesy = k.m_showCourtesy;
     m_sig          = k.m_sig;
+    m_accidentalSpacing = k.m_accidentalSpacing;
     m_hideNaturals = false;
 }
 
@@ -225,6 +232,8 @@ PropertyValue KeySig::getProperty(Pid propertyId) const
         return showCourtesy();
     case Pid::KEYSIG_MODE:
         return mode();
+    case Pid::KEYSIG_ACCIDENTAL_SPACING:
+        return accidentalSpacing();
     case Pid::IS_COURTESY:
         return _isCourtesy;
     default:
@@ -266,6 +275,9 @@ bool KeySig::setProperty(Pid propertyId, const PropertyValue& v)
         }
         setMode(v.value<KeyMode>());
         staff()->setKey(tick(), keySigEvent());
+        break;
+    case Pid::KEYSIG_ACCIDENTAL_SPACING:
+        setAccidentalSpacing(v.value<Spatium>());
         break;
     case Pid::IS_COURTESY:
         _isCourtesy = v.toBool();

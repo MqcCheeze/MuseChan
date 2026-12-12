@@ -28,6 +28,9 @@
 #include "line.h"
 #include "property.h"
 
+#include <array>
+#include <vector>
+
 namespace mu::engraving {
 class EngravingItem;
 class Text;
@@ -63,11 +66,13 @@ public:
     Text* endText() const { return m_endText; }
 
     struct LayoutData : public EngravingItem::LayoutData {
-        std::array<PointF, 6> points;
+        std::vector<PointF> points = std::vector<PointF>(6);
         PolygonF joinedHairpin = PolygonF();
         PolygonF beginArrow = PolygonF();
         PolygonF endArrow = PolygonF();
         int npoints = 0;
+        int lineStartIndex = 0;
+        int lineEndIndex = 1;
         double lineLength = 0;
     };
     DECLARE_LAYOUTDATA_METHODS(TextLineBaseSegment)

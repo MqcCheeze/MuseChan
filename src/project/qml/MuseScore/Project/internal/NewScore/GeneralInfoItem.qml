@@ -32,7 +32,7 @@ Column {
 
     property string title: ""
     property string defaultText: ""
-    property string info: defaultText
+    property string info: ""
     property bool isMultiLineEdit: false
 
     property NavigationPanel navigationPanel: null
@@ -66,7 +66,7 @@ Column {
                 navigation.accessible.name: root.title + " " + currentText
 
                 onTextChanged: function(newTextValue) {
-                    root.info = Boolean(newTextValue) ? newTextValue : root.defaultText
+                    root.info = newTextValue
                 }
             }
         }
@@ -82,7 +82,7 @@ Column {
                 navigation.accessible.name: root.title + " " + currentText
 
                 onTextChanged: function(newTextValue) {
-                    root.info = Boolean(newTextValue) ? newTextValue : root.defaultText
+                    root.info = newTextValue
                 }
             }
         }

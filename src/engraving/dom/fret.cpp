@@ -923,6 +923,7 @@ Font FretDiagram::fretNumFont() const
     f.setItalic(fStyle & FontStyle::Italic);
     f.setUnderline(fStyle & FontStyle::Underline);
     f.setStrike(fStyle & FontStyle::Strike);
+    f.setLetterSpacing(st.styleD(Sid::fretDiagramFretNumberLetterSpacing));
     return f;
 }
 
@@ -936,6 +937,7 @@ Font FretDiagram::fingeringFont() const
     f.setItalic(fStyle & FontStyle::Italic);
     f.setUnderline(fStyle & FontStyle::Underline);
     f.setStrike(fStyle & FontStyle::Strike);
+    f.setLetterSpacing(st.styleD(Sid::fretDiagramFingeringLetterSpacing));
     return f;
 }
 

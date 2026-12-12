@@ -186,6 +186,7 @@ static void resetTextProperties(EngravingItem* e)
         Pid::SIZE_SPATIUM_DEPENDENT,
         Pid::FRAME_TYPE,
         Pid::TEXT_LINE_SPACING,
+        Pid::TEXT_LETTER_SPACING,
         Pid::FRAME_FG_COLOR,
         Pid::FRAME_BG_COLOR,
         Pid::FRAME_WIDTH,

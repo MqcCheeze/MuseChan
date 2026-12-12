@@ -42,6 +42,7 @@ void KeySignatureSettingsModel::createProperties()
 {
     m_hasToShowCourtesy = buildPropertyItem(mu::engraving::Pid::SHOW_COURTESY);
     m_mode = buildPropertyItem(mu::engraving::Pid::KEYSIG_MODE);
+    m_accidentalSpacing = buildPropertyItem(mu::engraving::Pid::KEYSIG_ACCIDENTAL_SPACING);
 }
 
 void KeySignatureSettingsModel::requestElements()
@@ -53,6 +54,7 @@ void KeySignatureSettingsModel::loadProperties()
 {
     loadPropertyItem(m_hasToShowCourtesy);
     loadPropertyItem(m_mode);
+    loadPropertyItem(m_accidentalSpacing);
 
     bool enableMode = true;
     bool enableCourtesy = true;
@@ -78,6 +80,7 @@ void KeySignatureSettingsModel::resetProperties()
 {
     m_hasToShowCourtesy->resetToDefault();
     m_mode->resetToDefault();
+    m_accidentalSpacing->resetToDefault();
 }
 
 PropertyItem* KeySignatureSettingsModel::hasToShowCourtesy() const
@@ -88,4 +91,9 @@ PropertyItem* KeySignatureSettingsModel::hasToShowCourtesy() const
 PropertyItem* KeySignatureSettingsModel::mode() const
 {
     return m_mode;
+}
+
+PropertyItem* KeySignatureSettingsModel::accidentalSpacing() const
+{
+    return m_accidentalSpacing;
 }

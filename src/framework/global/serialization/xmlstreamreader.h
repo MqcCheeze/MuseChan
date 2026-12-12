@@ -66,10 +66,11 @@ public:
     };
 
     XmlStreamReader();
-    explicit XmlStreamReader(io::IODevice* device);
-    explicit XmlStreamReader(const ByteArray& data);
+    explicit XmlStreamReader(bool preserveWhitespaceOnly);
+    explicit XmlStreamReader(io::IODevice* device, bool preserveWhitespaceOnly = false);
+    explicit XmlStreamReader(const ByteArray& data, bool preserveWhitespaceOnly = false);
 #ifndef NO_QT_SUPPORT
-    explicit XmlStreamReader(const QByteArray& data);
+    explicit XmlStreamReader(const QByteArray& data, bool preserveWhitespaceOnly = false);
 #endif
     virtual ~XmlStreamReader();
 
@@ -130,6 +131,7 @@ private:
 
     Xml* m_xml = nullptr;
     TokenType m_token = TokenType::NoToken;
+    bool m_preserveWhitespaceOnly = false;
 
     std::map<String, String> m_entities;
 };

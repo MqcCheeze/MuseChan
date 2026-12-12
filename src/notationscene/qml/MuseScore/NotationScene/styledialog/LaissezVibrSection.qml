@@ -53,7 +53,7 @@ StyledGroupBox {
                 currentValue: root.pageModel.minLaissezVibLength.value
 
                 minValue: 0.0
-                maxValue: 99.99
+                maxValue: 50
                 step: 0.1
                 decimals: 2
                 measureUnitsSymbol: qsTrc("global", "sp")

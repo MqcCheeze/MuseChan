@@ -1249,7 +1249,7 @@ void SingleLayout::layout(KeySig* item, const Context& ctx)
     int key = int(item->key());
 
     if (item->isCustom() && !item->isAtonal()) {
-        double accidentalGap = ctx.style().styleS(Sid::keysigAccidentalDistance).val();
+        double accidentalGap = item->getProperty(Pid::KEYSIG_ACCIDENTAL_SPACING).value<Spatium>().val();
         // add standard key accidentals first, if necessary
         for (int i = 1; i <= std::abs(key) && std::abs(key) <= 7; ++i) {
             bool drop = false;
@@ -1319,7 +1319,7 @@ void SingleLayout::layout(KeySig* item, const Context& ctx)
         if (std::abs(key) <= 7) {
             const signed char* lines = ClefInfo::lines(clef);
             SymId sym = key > 0 ? SymId::accidentalSharp : SymId::accidentalFlat;
-            double accidentalGap = ctx.style().styleS(Sid::keysigAccidentalDistance).val();
+            double accidentalGap = item->getProperty(Pid::KEYSIG_ACCIDENTAL_SPACING).value<Spatium>().val();
             double previousWidth = item->symWidth(sym) / spatium;
             int lineIndexOffset = key > 0 ? 0 : 7;
             for (int i = 0; i < std::abs(key); ++i) {

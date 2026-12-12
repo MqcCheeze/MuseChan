@@ -1300,6 +1300,7 @@ void TRead::read(KeySig* s, XmlReader& e, ReadContext& ctx)
                 }
             }
             sig.customKeyDefs().push_back(cd);
+        } else if (TRead::readProperty(s, tag, e, ctx, Pid::KEYSIG_ACCIDENTAL_SPACING)) {
         } else if (TRead::readProperty(s, tag, e, ctx, Pid::SHOW_COURTESY)) {
         } else if (tag == "concertKey") {
             sig.setConcertKey(Key(e.readInt()));
@@ -1892,8 +1893,10 @@ void TRead::read(ChordBracket* b, XmlReader& e, ReadContext& ctx)
     while (e.readNextStartElement()) {
         const AsciiStringView tag(e.name());
         if (readProperty(b, tag, e, ctx, Pid::BRACKET_HOOK_LEN)) {
+        } else if (readProperty(b, tag, e, ctx, Pid::BRACKET_VERTICAL_LEN)) {
         } else if (readProperty(b, tag, e, ctx, Pid::BRACKET_HOOK_POS)) {
         } else if (readProperty(b, tag, e, ctx, Pid::BRACKET_RIGHT_SIDE)) {
+        } else if (readProperty(b, tag, e, ctx, Pid::BRACKET_AVOID_MORE_ELEMENTS)) {
         } else if (!readProperties(b, e, ctx)) {
             e.unknown();
         }
@@ -3472,9 +3475,36 @@ void TRead::read(NoteLine* nl, XmlReader& xml, ReadContext& ctx)
 void TRead::read(Ottava* o, XmlReader& e, ReadContext& ctx)
 {
     o->eraseSpannerSegments();
+    OttavaAdvancedState advancedState;
+    bool anchorPositionsTimeBased = false;
     while (e.readNextStartElement()) {
+        if (e.name() == "advancedOttava") {
+            advancedState.enabled = e.readBool();
+            continue;
+        }
+        if (e.name() == "ottavaAnchorPositionsTimeBased") {
+            anchorPositionsTimeBased = e.readBool();
+            continue;
+        }
+        if (e.name() == "ottavaStartAnchor" || e.name() == "ottavaEndAnchor") {
+            if (e.name() == "ottavaStartAnchor") {
+                advancedState.startOffset = e.readPoint();
+            } else {
+                advancedState.endOffset = e.readPoint();
+            }
+            continue;
+        }
+        if (e.name() == "ottavaAnchor") {
+            advancedState.anchors.push_back(e.readPoint());
+            continue;
+        }
         readProperties(o, e, ctx);
     }
+    // Apply the complete custom state at once. Setting it while parsing each
+    // tag can trigger layout with only some anchors loaded, leaving stale
+    // segment geometry when the ottava continues onto another system.
+    o->setAdvancedAnchorPositionsAreTimeBased(anchorPositionsTimeBased);
+    o->setAdvancedState(advancedState);
     if (ctx.mscVersion() < 470) {
         compat::CompatUtils::setTextLineTextPositionFromAlign(o);
     }
@@ -3776,6 +3806,7 @@ bool TRead::readProperties(SlurTie* s, XmlReader& e, ReadContext& ctx)
     const AsciiStringView tag(e.name());
 
     if (TRead::readProperty(s, tag, e, ctx, Pid::SLUR_DIRECTION)) {
+    } else if (TRead::readProperty(s, tag, e, ctx, Pid::SLUR_ADVANCED_ENABLED)) {
     } else if (tag == "lineType") {
         s->setStyleType(static_cast<SlurStyleType>(e.readInt()));
     } else if (tag == "SlurSegment" || tag == "TieSegment" || tag == "LaissezVibSegment" || tag == "PartialTieSegment"
@@ -3807,6 +3838,35 @@ void TRead::read(SlurTieSegment* s, XmlReader& e, ReadContext& ctx)
             s->ups(Grip::BEZIER2).off = e.readPoint() * _spatium;
         } else if (tag == "o4") {
             s->ups(Grip::END).off = e.readPoint() * _spatium;
+        } else if (tag == "advancedAnchor") {
+            if (s->isSlurSegment()) {
+                SlurSegment* slurSegment = toSlurSegment(s);
+                slurSegment->appendAdvancedAnchor(e.readPoint() * _spatium);
+            } else {
+                e.readPoint();
+            }
+        } else if (tag == "advancedAnchorPosition") {
+            double position = e.readDouble();
+            if (s->isSlurSegment()) {
+                toSlurSegment(s)->appendAdvancedAnchorPosition(position);
+            }
+        } else if (tag == "advancedAnchorAngle") {
+            if (s->isSlurSegment()) {
+                toSlurSegment(s)->appendAdvancedAnchorAngle(e.readDouble());
+            } else {
+                e.readDouble();
+            }
+        } else if (tag == "advancedStartAngle") {
+            double angle = e.readDouble();
+            if (s->isSlurSegment()) {
+                toSlurSegment(s)->setAdvancedAnchorAngle(-1, angle);
+            }
+        } else if (tag == "advancedEndAngle") {
+            double angle = e.readDouble();
+            if (s->isSlurSegment()) {
+                SlurSegment* slurSegment = toSlurSegment(s);
+                slurSegment->setAdvancedAnchorAngle(slurSegment->advancedAnchorCount(), angle);
+            }
         } else if (tag == "HammerOnPullOffText") {
             DO_ASSERT(s->isHammerOnPullOffSegment());
             readHopoText(toHammerOnPullOffSegment(s), e, ctx, e.intAttribute("idx"));
@@ -4525,11 +4585,12 @@ void TRead::read(compat::TremoloCompat* tc, XmlReader& e, ReadContext& ctx)
     }
 }
 
-static constexpr std::array<Pid, 18> TextBasePropertyId { {
+static constexpr std::array<Pid, 19> TextBasePropertyId { {
     Pid::TEXT_STYLE,
     Pid::FONT_FACE,
     Pid::FONT_SIZE,
     Pid::TEXT_LINE_SPACING,
+    Pid::TEXT_LETTER_SPACING,
     Pid::FONT_STYLE,
     Pid::COLOR,
     Pid::FRAME_TYPE,

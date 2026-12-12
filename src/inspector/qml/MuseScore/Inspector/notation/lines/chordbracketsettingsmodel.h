@@ -35,6 +35,8 @@ class ChordBracketSettingsModel : public AbstractInspectorModel
     Q_PROPERTY(PropertyItem * bracketRightSide READ bracketRightSide CONSTANT)
     Q_PROPERTY(PropertyItem * hookPos READ hookPos CONSTANT)
     Q_PROPERTY(PropertyItem * hookLen READ hookLen CONSTANT)
+    Q_PROPERTY(PropertyItem * verticalLen READ verticalLen CONSTANT)
+    Q_PROPERTY(PropertyItem * avoidMoreElements READ avoidMoreElements CONSTANT)
 
     Q_PROPERTY(bool isBracket READ isBracket NOTIFY isBracketChanged)
 
@@ -44,6 +46,8 @@ public:
     PropertyItem* bracketRightSide() const { return m_bracketRightSide; }
     PropertyItem* hookPos() const { return m_hookPos; }
     PropertyItem* hookLen() const { return m_hookLen; }
+    PropertyItem* verticalLen() const { return m_verticalLen; }
+    PropertyItem* avoidMoreElements() const { return m_avoidMoreElements; }
 
     bool isBracket() const { return m_isBracket; }
 
@@ -54,10 +58,15 @@ private:
     void createProperties() override;
     void loadProperties() override;
     void resetProperties() override;
+    void onNotationChanged(const mu::engraving::PropertyIdSet& changedPropertyIdSet,
+                          const mu::engraving::StyleIdSet& changedStyleIdSet) override;
+    bool shouldUpdateOnEmptyPropertyAndStyleIdSets() const override { return true; }
 
     PropertyItem* m_bracketRightSide = nullptr;
     PropertyItem* m_hookPos = nullptr;
     PropertyItem* m_hookLen = nullptr;
+    PropertyItem* m_verticalLen = nullptr;
+    PropertyItem* m_avoidMoreElements = nullptr;
 
     void updateIsBracket();
     bool m_isBracket;

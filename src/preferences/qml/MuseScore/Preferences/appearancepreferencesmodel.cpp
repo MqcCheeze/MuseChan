@@ -22,6 +22,8 @@
 
 #include "appearancepreferencesmodel.h"
 
+#include <algorithm>
+
 #include "translation.h"
 
 #include "ui/internal/themeconverter.h"
@@ -76,6 +78,7 @@ void AppearancePreferencesModel::init()
         emit foregroundColorChanged();
         emit foregroundUseColorChanged();
         emit foregroundWallpaperPathChanged();
+        emit foregroundImageOpacityChanged();
     });
 }
 
@@ -108,7 +111,7 @@ QVariantList AppearancePreferencesModel::generalThemes() const
     QVariantList result;
 
     for (const ThemeInfo& theme: allThemes()) {
-        if (theme.codeKey == LIGHT_THEME_CODE || theme.codeKey == DARK_THEME_CODE) {
+        if (theme.codeKey == LIGHT_THEME_CODE || theme.codeKey == DARK_THEME_CODE || theme.codeKey == MIDNIGHT_THEME_CODE) {
             result << ThemeConverter::toMap(theme);
         }
     }
@@ -257,6 +260,16 @@ QString AppearancePreferencesModel::foregroundWallpaperPath() const
     return notationConfiguration()->foregroundWallpaperPath().toQString();
 }
 
+bool AppearancePreferencesModel::foregroundImageFill() const
+{
+    return notationConfiguration()->foregroundImageFill();
+}
+
+int AppearancePreferencesModel::foregroundImageOpacity() const
+{
+    return notationConfiguration()->foregroundImageOpacity();
+}
+
 bool AppearancePreferencesModel::scoreInversionEnabled() const
 {
     return notationConfiguration()->scoreInversionEnabled();
@@ -369,6 +382,26 @@ void AppearancePreferencesModel::setForegroundWallpaperPath(const QString& path)
     }
 
     notationConfiguration()->setForegroundWallpaperPath(path);
+}
+
+void AppearancePreferencesModel::setForegroundImageFill(bool value)
+{
+    if (value == foregroundImageFill()) {
+        return;
+    }
+
+    notationConfiguration()->setForegroundImageFill(value);
+    emit foregroundImageFillChanged();
+}
+
+void AppearancePreferencesModel::setForegroundImageOpacity(int value)
+{
+    value = std::clamp(value, 0, 100);
+    if (value == foregroundImageOpacity()) {
+        return;
+    }
+
+    notationConfiguration()->setForegroundImageOpacity(value);
 }
 
 void AppearancePreferencesModel::setScoreInversionEnabled(bool value)

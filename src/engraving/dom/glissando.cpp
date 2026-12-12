@@ -57,6 +57,7 @@ static const ElementStyle glissandoElementStyle {
     { Sid::glissandoFontFace,    Pid::FONT_FACE },
     { Sid::glissandoFontSize,    Pid::FONT_SIZE },
     { Sid::glissandoFontStyle,   Pid::FONT_STYLE },
+    { Sid::glissandoLetterSpacing, Pid::TEXT_LETTER_SPACING },
     { Sid::glissandoLineWidth,   Pid::LINE_WIDTH },
     { Sid::glissandoShowText,    Pid::GLISS_SHOW_TEXT },
     { Sid::glissandoText,        Pid::GLISS_TEXT },
@@ -93,6 +94,7 @@ EngravingObject* GlissandoSegment::propertyDelegate(Pid pid) const
     case Pid::FONT_FACE:
     case Pid::FONT_SIZE:
     case Pid::FONT_STYLE:
+    case Pid::TEXT_LETTER_SPACING:
     case Pid::LINE_WIDTH:
         return glissando();
     default:
@@ -135,6 +137,7 @@ Glissando::Glissando(const Glissando& g)
     _easeOut        = g._easeOut;
     _showText       = g._showText;
     _fontStyle      = g._fontStyle;
+    _letterSpacing  = g._letterSpacing;
     m_isHarpGliss   = g.m_isHarpGliss;
 }
 
@@ -371,6 +374,8 @@ PropertyValue Glissando::getProperty(Pid propertyId) const
         return _fontSize;
     case Pid::FONT_STYLE:
         return int(_fontStyle);
+    case Pid::TEXT_LETTER_SPACING:
+        return _letterSpacing;
     default:
         break;
     }
@@ -420,6 +425,9 @@ bool Glissando::setProperty(Pid propertyId, const PropertyValue& v)
         break;
     case Pid::FONT_STYLE:
         setFontStyle(FontStyle(v.toInt()));
+        break;
+    case Pid::TEXT_LETTER_SPACING:
+        setLetterSpacing(v.toReal());
         break;
     default:
         if (!SLine::setProperty(propertyId, v)) {

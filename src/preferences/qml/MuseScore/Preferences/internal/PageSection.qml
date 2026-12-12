@@ -36,9 +36,15 @@ BaseSection {
     property alias isOnlyInvertInDarkTheme: isOnlyInvertInDarkTheme.checked
     property bool isCurrentThemeDark
     property alias colorAndWallpaper: colorAndWallpaper
+    property alias imageFill: colorAndWallpaper.imageFill
+    property alias imageFillVisible: colorAndWallpaper.imageFillVisible
+    property alias imageOpacity: colorAndWallpaper.imageOpacity
+    property alias imageOpacityVisible: colorAndWallpaper.imageOpacityVisible
 
     signal scoreInversionEnableChangeRequested(bool enable)
     signal isOnlyInvertInDarkThemeChangeRequested(bool enable)
+    signal imageFillChangeRequested(bool enable)
+    signal imageOpacityChangeRequested(int value)
 
     GridLayout {
         id: gridSection
@@ -91,8 +97,20 @@ BaseSection {
         opacityOverride: enabled ? 1.0 : ui.theme.itemOpacityDisabled
 
         wallpaperDialogTitle: qsTrc("preferences", "Choose notepaper")
+        imageFillVisible: true
+        imageOpacityVisible: true
 
         navigation: root.navigation
         navigationRowStart: 1
+
+        onImageFillChangeRequested: function(newValue) {
+            root.imageFillChangeRequested(newValue)
+        }
+
+        onImageOpacityChangeRequested: function(value) {
+            root.imageOpacityChangeRequested(value)
+        }
+
+
     }
 }

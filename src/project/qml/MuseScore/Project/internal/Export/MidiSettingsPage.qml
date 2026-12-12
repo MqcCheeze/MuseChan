@@ -54,6 +54,7 @@ ExportSettingsPage {
         }
     }
 
+
     StyledTextLabel {
         width: parent.width
         text: qsTrc("project/export", "Each selected part will be exported as a separate MIDI file.")

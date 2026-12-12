@@ -38,11 +38,16 @@ public:
     bool setProperty(Pid propertyId, const PropertyValue&) override;
     PropertyValue propertyDefault(Pid propertyId) const override;
 
+    void startDragGrip(EditData&) override;
+    void dragGrip(EditData&) override;
+
     void reset() override;
 
     Spatium hookLength() const { return m_hookLength; }
+    Spatium verticalLength() const { return m_verticalLength; }
     DirectionV hookPos() const { return m_hookPos; }
     bool rightSide() const { return m_rightSide; }
+    bool avoidMoreElements() const { return m_avoidMoreElements; }
 
 private:
     friend class Factory;
@@ -50,7 +55,9 @@ private:
     ChordBracket(Chord* parent);
 
     Spatium m_hookLength = Spatium(1);
+    Spatium m_verticalLength = Spatium(0); // Zero keeps the automatic chord-based length.
     DirectionV m_hookPos = DirectionV::AUTO; // AUTO == both up and down hooks
     bool m_rightSide = false;
+    bool m_avoidMoreElements = false;
 };
 }

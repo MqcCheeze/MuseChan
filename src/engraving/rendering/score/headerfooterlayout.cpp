@@ -191,6 +191,20 @@ bool HeaderFooterLayout::updateHeaderFooterText(LayoutContext& ctx, Page* page, 
     text->mutldata()->blocks = newBlocks;
     TLayout::layoutText(text, text->mutldata());
 
+    if (s.contains(u"$C") || s.contains(u"$c") || s.contains(u"$:copyright:")) {
+        const bool offsetIsSpatiumDependent = ctx.conf().styleB(Sid::copyrightFontSpatiumDependent);
+        const double offsetScale = offsetIsSpatiumDependent ? text->spatium() : DPMM;
+        const PointF copyrightOffset = ctx.conf().styleV(Sid::copyrightOffset).value<PointF>() * offsetScale;
+        text->mutldata()->move(copyrightOffset);
+    }
+
+    if (s.contains(u"$p") || s.contains(u"$P") || s.contains(u"$n") || s.contains(u"$N")) {
+        const bool offsetIsSpatiumDependent = ctx.conf().styleB(Sid::pageNumberFontSpatiumDependent);
+        const double offsetScale = offsetIsSpatiumDependent ? text->spatium() : DPMM;
+        const PointF pageNumberOffset = ctx.conf().styleV(Sid::pageNumberOffset).value<PointF>() * offsetScale;
+        text->mutldata()->move(pageNumberOffset);
+    }
+
     return true;
 }
 

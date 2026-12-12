@@ -529,6 +529,38 @@ StyledFlickable {
                         }
                     }
                 }
+
+                StyledGroupBox {
+                    Layout.fillWidth: true
+                    title: qsTrc("notation/editstyle/timesignatures", "Style and size")
+
+                    RowLayout {
+                        anchors.fill: parent
+                        spacing: 12
+
+                        StyledTextLabel {
+                            Layout.preferredWidth: 150
+                            horizontalAlignment: Text.AlignLeft
+                            text: qsTrc("notation/editstyle/accidentals", "Accidental spacing:")
+                        }
+
+                        IncrementalPropertyControl {
+                            Layout.preferredWidth: 80
+                            currentValue: pageModel.keySigAccidentalSpacing.value
+                            minValue: -100
+                            maxValue: 100
+                            step: 0.1
+                            decimals: 2
+                            measureUnitsSymbol: qsTrc("global", "sp")
+
+                            onValueEdited: newValue => pageModel.keySigAccidentalSpacing.value = newValue
+                        }
+
+                        StyleResetButton {
+                            styleItem: pageModel.keySigAccidentalSpacing
+                        }
+                    }
+                }
             }
         }
 

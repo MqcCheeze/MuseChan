@@ -236,8 +236,8 @@ bool ExportMidi::write(QIODevice* device, bool midiExpandRepeats, bool exportRPN
 
     writeHeader(context);
 
-    staff_idx_t staffIdx = 0;
-    for (auto& track: tracks) {
+    for (staff_idx_t staffIdx = 0; staffIdx < m_score->nstaves(); ++staffIdx) {
+        MidiTrack& track = tracks[staffIdx];
         Staff* staff = m_score->staff(staffIdx);
         Part* part   = staff->part();
 
@@ -419,7 +419,6 @@ bool ExportMidi::write(QIODevice* device, bool midiExpandRepeats, bool exportRPN
                 }
             }
         }
-        ++staffIdx;
     }
     return !m_midiFile.write(device);
 }

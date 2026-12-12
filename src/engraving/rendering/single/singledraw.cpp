@@ -1409,23 +1409,35 @@ void SingleDraw::draw(const GlissandoSegment* item, Painter* painter, const Pain
     if (glissando->showText()) {
         Font f(glissando->fontFace(), Font::Type::Unknown);
         f.setPointSizeF(glissando->fontSize() * _spatium / item->defaultSpatium());
+        f.setLetterSpacing(glissando->letterSpacing());
         f.setBold(glissando->fontStyle() & FontStyle::Bold);
         f.setItalic(glissando->fontStyle() & FontStyle::Italic);
         f.setUnderline(glissando->fontStyle() & FontStyle::Underline);
         f.setStrike(glissando->fontStyle() & FontStyle::Strike);
         FontMetrics fm(f);
-        RectF r = fm.boundingRect(glissando->text());
+        const StringList lines = glissando->text().split(u'\n');
+        double maxLineWidth = 0.0;
+        for (const String& line : lines) {
+            maxLineWidth = std::max(maxLineWidth, fm.boundingRect(line).width());
+        }
 
         // if text longer than available space, skip it
-        if (r.width() < l) {
-            double yOffset = r.height() + r.y();             // find text descender height
+        if (maxLineWidth < l) {
             // raise text slightly above line and slightly more with WAVY than with STRAIGHT
-            yOffset += _spatium * (glissando->glissandoType() == GlissandoType::WAVY ? 0.4 : 0.1);
+            const double lineOffset = _spatium * (glissando->glissandoType() == GlissandoType::WAVY ? 0.4 : 0.1);
+            const RectF baselineBounds = fm.boundingRect(lines.back());
+            const double baselineOffset = baselineBounds.height() + baselineBounds.y() + lineOffset;
+            const double lineSpacing = fm.lineSpacing() * item->score()->style().styleD(Sid::glissandoLineSpacing);
 
-            painter->setFont(f);
-
-            double x = (l - r.width()) * 0.5;
-            painter->drawText(PointF(x, -yOffset), glissando->text());
+            for (size_t i = 0; i < lines.size(); ++i) {
+                const String& line = lines.at(i);
+                const RectF lineBounds = fm.boundingRect(line);
+                const double x = (l - lineBounds.width()) * 0.5;
+                const double yOffset = baselineOffset
+                    + static_cast<double>(lines.size() - i - 1) * lineSpacing;
+                painter->setFont(f);
+                painter->drawText(PointF(x, -yOffset), line);
+            }
         }
     }
     painter->restore();

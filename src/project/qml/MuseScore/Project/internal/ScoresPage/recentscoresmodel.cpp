@@ -147,7 +147,7 @@ QVariantMap RecentScoresModel::makeItem(const RecentFile& file) const
     QVariantMap obj;
 
     std::string suffix = io::suffix(file.path);
-    bool isSuffixInteresting = suffix != engraving::MSCZ;
+    bool isSuffixInteresting = suffix != engraving::MSCZ && suffix != engraving::MSCZCHAN;
 
     RetVal<uint64_t> fileSize = fileSystem()->fileSize(file.path);
     QString fileSizeString = (fileSize.ret && fileSize.val > 0) ? DataFormatter::formatFileSize(fileSize.val).toQString() : QString();

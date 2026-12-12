@@ -66,7 +66,8 @@ ClefKeyTimeSigPageModel::ClefKeyTimeSigPageModel(QObject* parent)
                                          StyleId::useParensOtherJumpCourtesiesAfterCancelling,
                                          StyleId::smallParens,
                                          StyleId::keySigNaturals,
-                                         StyleId::keySigShowNaturalsChangingSharpsFlats, })
+                                         StyleId::keySigShowNaturalsChangingSharpsFlats,
+                                         StyleId::keySigAccidentalSpacing, })
 {
 }
 
@@ -317,4 +318,9 @@ StyleItem* ClefKeyTimeSigPageModel::keySigNaturals() const
 StyleItem* ClefKeyTimeSigPageModel::keySigShowNaturalsChangingSharpsFlats() const
 {
     return styleItem(StyleId::keySigShowNaturalsChangingSharpsFlats);
+}
+
+StyleItem* ClefKeyTimeSigPageModel::keySigAccidentalSpacing() const
+{
+    return styleItem(StyleId::keySigAccidentalSpacing);
 }

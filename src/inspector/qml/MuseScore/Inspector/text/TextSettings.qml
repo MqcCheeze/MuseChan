@@ -59,7 +59,7 @@ Column {
         propertyItem: root.model ? root.model.symbolSize : null
         visible: root.model ? root.model.isSymbolSizeAvailable : false
 
-        decimals: 0
+        decimals: 2
         step: 1
         minValue: 0
         maxValue: 1000
@@ -192,6 +192,28 @@ Column {
         maxValue: 10
     }
 
+    SpinBoxPropertyView {
+        id: textLetterSpacingSection
+        anchors.left: parent.left
+        anchors.right: parent.horizontalCenter
+        anchors.rightMargin: 2
+
+        visible: root.model ? root.model.isLineSpacingAvailable : false
+
+        navigationName: "Horizontal Text Spacing"
+        navigationPanel: root.navigationPanel
+        navigationRowStart: textLineSpacingSection.navigationRowEnd + 1
+
+        titleText: qsTrc("inspector", "Horizontal spacing")
+        measureUnitsSymbol: "%"
+        propertyItem: root.model ? root.model.textLetterSpacing : null
+
+        decimals: 2
+        step: 1
+        minValue: -100
+        maxValue: 1000
+    }
+
     SeparatorLine {
         visible: root.model ? !root.model.isDynamicSpecificSettings : false
         anchors.margins: -12
@@ -204,7 +226,7 @@ Column {
 
         navigationName: "Text style"
         navigationPanel: root.navigationPanel
-        navigationRowStart: textLineSpacingSection.navigationRowEnd + 1
+        navigationRowStart: textLetterSpacingSection.navigationRowEnd + 1
 
         visible: root.model ? !root.model.isDynamicSpecificSettings : false
         height: visible ? implicitHeight : 0

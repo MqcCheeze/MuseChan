@@ -22,6 +22,9 @@
 #ifndef MU_NOTATION_NOTATIONPAINTING_H
 #define MU_NOTATION_NOTATIONPAINTING_H
 
+#include <QPixmap>
+#include <QString>
+
 #include "../inotationpainting.h"
 
 #include "modularity/ioc.h"
@@ -70,6 +73,9 @@ private:
                         bool printPageBackground) const;
 
     Notation* m_notation = nullptr;
+
+    mutable QPixmap m_cachedPageWallpaper;
+    mutable QString m_cachedPageWallpaperKey;
 
     muse::async::Notification m_viewModeChanged;
 };

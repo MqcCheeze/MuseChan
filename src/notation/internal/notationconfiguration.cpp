@@ -47,6 +47,8 @@ static const Settings::Key BACKGROUND_USE_COLOR(module_name, "ui/canvas/backgrou
 static const Settings::Key FOREGROUND_COLOR(module_name, "ui/canvas/foreground/color");
 static const Settings::Key FOREGROUND_WALLPAPER_PATH(module_name, "ui/canvas/foreground/wallpaper");
 static const Settings::Key FOREGROUND_USE_COLOR(module_name, "ui/canvas/foreground/useColor");
+static const Settings::Key FOREGROUND_IMAGE_FILL(module_name, "ui/canvas/foreground/imageFill");
+static const Settings::Key FOREGROUND_IMAGE_OPACITY(module_name, "ui/canvas/foreground/imageOpacity");
 
 // TODO(5.0): replace "engraving" with module_name
 static const Settings::Key INVERT_SCORE_COLOR("engraving", "engraving/scoreColorInversion");
@@ -159,6 +161,16 @@ void NotationConfiguration::init()
 
     settings()->setDefaultValue(FOREGROUND_USE_COLOR, Val(true));
     settings()->valueChanged(FOREGROUND_USE_COLOR).onReceive(nullptr, [this](const Val&) {
+        m_foregroundChanged.notify();
+    });
+
+    settings()->setDefaultValue(FOREGROUND_IMAGE_FILL, Val(false));
+    settings()->valueChanged(FOREGROUND_IMAGE_FILL).onReceive(nullptr, [this](const Val&) {
+        m_foregroundChanged.notify();
+    });
+
+    settings()->setDefaultValue(FOREGROUND_IMAGE_OPACITY, Val(100));
+    settings()->valueChanged(FOREGROUND_IMAGE_OPACITY).onReceive(nullptr, [this](const Val&) {
         m_foregroundChanged.notify();
     });
 
@@ -356,7 +368,8 @@ QColor NotationConfiguration::backgroundColor() const
 {
     if (uiConfiguration()->currentTheme().codeKey == LIGHT_THEME_CODE) {
         return settings()->value(LIGHT_SCORE_BACKGROUND_COLOR).toQColor();
-    } else if (uiConfiguration()->currentTheme().codeKey == DARK_THEME_CODE) {
+    } else if (uiConfiguration()->currentTheme().codeKey == DARK_THEME_CODE
+               || uiConfiguration()->currentTheme().codeKey == MIDNIGHT_THEME_CODE) {
         return settings()->value(DARK_SCORE_BACKGROUND_COLOR).toQColor();
     } else if (uiConfiguration()->currentTheme().codeKey == HIGH_CONTRAST_BLACK_THEME_CODE) {
         return settings()->value(HC_BLACK_SCORE_BACKGROUND_COLOR).toQColor();
@@ -369,7 +382,8 @@ void NotationConfiguration::setBackgroundColor(const QColor& color)
 {
     if (uiConfiguration()->currentTheme().codeKey == LIGHT_THEME_CODE) {
         settings()->setSharedValue(LIGHT_SCORE_BACKGROUND_COLOR, Val(color));
-    } else if (uiConfiguration()->currentTheme().codeKey == DARK_THEME_CODE) {
+    } else if (uiConfiguration()->currentTheme().codeKey == DARK_THEME_CODE
+               || uiConfiguration()->currentTheme().codeKey == MIDNIGHT_THEME_CODE) {
         settings()->setSharedValue(DARK_SCORE_BACKGROUND_COLOR, Val(color));
     } else if (uiConfiguration()->currentTheme().codeKey == HIGH_CONTRAST_BLACK_THEME_CODE) {
         settings()->setSharedValue(HC_BLACK_SCORE_BACKGROUND_COLOR, Val(color));
@@ -485,10 +499,32 @@ void NotationConfiguration::setForegroundUseColor(bool value)
     settings()->setSharedValue(FOREGROUND_USE_COLOR, Val(value));
 }
 
+bool NotationConfiguration::foregroundImageFill() const
+{
+    return settings()->value(FOREGROUND_IMAGE_FILL).toBool();
+}
+
+void NotationConfiguration::setForegroundImageFill(bool value)
+{
+    settings()->setSharedValue(FOREGROUND_IMAGE_FILL, Val(value));
+}
+
+int NotationConfiguration::foregroundImageOpacity() const
+{
+    return settings()->value(FOREGROUND_IMAGE_OPACITY).toInt();
+}
+
+void NotationConfiguration::setForegroundImageOpacity(int value)
+{
+    settings()->setSharedValue(FOREGROUND_IMAGE_OPACITY, Val(value));
+}
+
 void NotationConfiguration::resetForeground()
 {
     settings()->setSharedValue(FOREGROUND_COLOR, settings()->defaultValue(FOREGROUND_COLOR));
     settings()->setSharedValue(FOREGROUND_USE_COLOR, settings()->defaultValue(FOREGROUND_USE_COLOR));
+    settings()->setSharedValue(FOREGROUND_IMAGE_FILL, settings()->defaultValue(FOREGROUND_IMAGE_FILL));
+    settings()->setSharedValue(FOREGROUND_IMAGE_OPACITY, settings()->defaultValue(FOREGROUND_IMAGE_OPACITY));
     settings()->setSharedValue(FOREGROUND_WALLPAPER_PATH, settings()->defaultValue(FOREGROUND_WALLPAPER_PATH));
     settings()->setSharedValue(INVERT_SCORE_COLOR, settings()->defaultValue(INVERT_SCORE_COLOR));
     settings()->setSharedValue(ONLY_INVERT_IN_DARK_THEME, settings()->defaultValue(ONLY_INVERT_IN_DARK_THEME));

@@ -300,7 +300,7 @@ void MasterNotation::applyOptions(mu::engraving::MasterScore* score, const Score
         // for templates using built-in base page style, set score page style to default (may be user-defined)
         bool isBaseWidth = (std::abs(score->style().styleD(Sid::pageWidth) - DefaultStyle::baseStyle().styleD(Sid::pageWidth)) < 0.1);
         bool isBaseHeight = (std::abs(score->style().styleD(Sid::pageHeight) - DefaultStyle::baseStyle().styleD(Sid::pageHeight)) < 0.1);
-        if (isBaseWidth && isBaseHeight) {
+        if (isBaseWidth && isBaseHeight && !scoreOptions.copyPageSettingsFromTemplate) {
             for (auto st : pageStyles()) {
                 score->style().set(st, DefaultStyle::defaultStyle().value(st));
             }

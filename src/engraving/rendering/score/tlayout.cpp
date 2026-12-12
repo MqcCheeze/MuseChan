@@ -20,6 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 #include <cfloat>
+#include <limits>
 
 #include "tlayout.h"
 
@@ -874,15 +875,23 @@ void TLayout::layoutChordBracket(const ChordBracket* item, Arpeggio::LayoutData*
     ldata->top = ArpeggioLayout::calcTop(item, conf) - 0.25 * spatium;
     ldata->bottom = ArpeggioLayout::calcBottom(item, ldata->arpeggioHeight, conf) + 0.5 * spatium;
 
-    const double minLen = 2 * item->spatium();
-    double diff = minLen - std::abs(ldata->bottom);
-    if (diff > 0) {
-        ldata->bottom += diff;
-        if (item->hookPos() == DirectionV::DOWN) {
-            ldata->top -= diff;
-        } else if (item->hookPos() == DirectionV::AUTO) {
-            ldata->top -= 0.5 * diff;
+    const bool userResized = item->verticalLength() > Spatium(0)
+                             || !RealIsNull(item->userLen1()) || !RealIsNull(item->userLen2());
+    if (!userResized) {
+        const double minLen = 2 * item->spatium();
+        double diff = minLen - std::abs(ldata->bottom);
+        if (diff > 0) {
+            ldata->bottom += diff;
+            if (item->hookPos() == DirectionV::DOWN) {
+                ldata->top -= diff;
+            } else if (item->hookPos() == DirectionV::AUTO) {
+                ldata->top -= 0.5 * diff;
+            }
         }
+    }
+
+    if (item->verticalLength() > Spatium(0)) {
+        ldata->bottom = item->verticalLength().toMM(spatium);
     }
 
     ldata->setMag(item->staff() ? item->staff()->staffMag(item->tick()) : item->mag());
@@ -896,14 +905,29 @@ void TLayout::layoutChordBracket(const ChordBracket* item, Arpeggio::LayoutData*
     Shape chordShape = item->chord()->shape();
     chordShape.removeTypes({ ElementType::CHORD_BRACKET, ElementType::ARPEGGIO });
     Shape itemShape = item->shape().translated(PointF(0.0, item->ldata()->pos().y()));
-    if (item->rightSide()) {
-        double x = HorizontalSpacing::minHorizontalDistance(chordShape, itemShape, spatium);
-        x = std::max(x, 0.0);
-        ldata->setPosX(x);
-    } else {
-        double x = HorizontalSpacing::minHorizontalDistance(itemShape, chordShape, spatium);
-        x = std::max(x, 0.0);
-        ldata->setPosX(-x);
+    // The baseline uses noteheads only, with the normal chord-bracket spacing.
+    // Extended avoidance uses the regular per-element spacing rules so each
+    // collision is handled according to the elements involved.
+    Shape noteShape(Shape::Type::Composite);
+    for (const Note* note : item->chord()->notes()) {
+        noteShape.add(note->ldata()->bbox().translated(note->pos()), note);
+    }
+
+    if (item->autoplace() || RealIsNull(ldata->pos().x()) || item->avoidMoreElements()) {
+        if (!noteShape.empty()) {
+            double baselineX = item->rightSide()
+                               ? HorizontalSpacing::minHorizontalDistance(noteShape, itemShape, spatium)
+                               : -HorizontalSpacing::minHorizontalDistance(itemShape, noteShape, spatium);
+
+            if (item->avoidMoreElements()) {
+                double collisionX = item->rightSide()
+                                    ? HorizontalSpacing::minHorizontalDistance(chordShape, itemShape, spatium)
+                                    : -HorizontalSpacing::minHorizontalDistance(itemShape, chordShape, spatium);
+                baselineX = item->rightSide() ? std::max(baselineX, collisionX) : std::min(baselineX, collisionX);
+            }
+
+            ldata->setPosX(item->rightSide() ? std::max(baselineX, 0.0) : std::min(baselineX, 0.0));
+        }
     }
 
     // Loop through staves spanned & regenerate chord shape
@@ -3375,12 +3399,7 @@ static void keySigAddLayout(const KeySig* item, const LayoutConfiguration& conf,
     double x = 0.0;
     if (!ldata->keySymbols.empty()) {
         const KeySym& previous = ldata->keySymbols.back();
-        double accidentalGap = conf.styleS(Sid::keysigAccidentalDistance).val();
-        if (previous.sym != sym) {
-            accidentalGap *= 2;
-        } else if (previous.sym == SymId::accidentalNatural && sym == SymId::accidentalNatural) {
-            accidentalGap = conf.styleS(Sid::keysigNaturalDistance).val();
-        }
+        double accidentalGap = item->getProperty(Pid::KEYSIG_ACCIDENTAL_SPACING).value<Spatium>().val();
         double previousWidth = item->symWidth(previous.sym) / _spatium;
         x = previous.xPos + previousWidth + accidentalGap;
         bool isAscending = line < previous.line;
@@ -3445,7 +3464,7 @@ void TLayout::layoutKeySig(const KeySig* item, KeySig::LayoutData* ldata, const 
     const signed char* lines = ClefInfo::lines(clef);
 
     if (item->isCustom() && !item->isAtonal()) {
-        double accidentalGap = conf.styleS(Sid::keysigAccidentalDistance).val();
+        double accidentalGap = item->getProperty(Pid::KEYSIG_ACCIDENTAL_SPACING).value<Spatium>().val();
         // add standard key accidentals first, if necessary
         for (int i = 1; i <= std::abs(t1) && std::abs(t1) <= 7; ++i) {
             bool drop = false;
@@ -4282,6 +4301,10 @@ void TLayout::layoutOttavaSegment(OttavaSegment* item, LayoutContext& ctx)
     OttavaSegment::LayoutData* ldata = item->mutldata();
 
     layoutTextLineBaseSegment(item, ctx);
+    if (item->ottava()->advancedEnabled()) {
+        item->applyAdvancedAnchorsToLayout();
+        ldata->setShape(recalculateTextLineBaseSegmentShape(item));
+    }
 
     Autoplace::autoplaceSpannerSegment(item, ldata, ctx.conf().spatium());
 }
@@ -4709,6 +4732,7 @@ void TLayout::layoutLine(SLine* item, LayoutContext& ctx)
         }
     }
 
+    const bool deferOttavaSegmentLayout = item->isOttava();
     int segIdx = 0;
     for (system_idx_t i = sysIdx1; i <= sysIdx2; ++i) {
         System* system = systems.at(i);
@@ -4751,7 +4775,16 @@ void TLayout::layoutLine(SLine* item, LayoutContext& ctx)
             lineSegm->setPos(PointF(p2.x() - len, p2.y()));
             lineSegm->setPos2(PointF(len, 0.0));
         }
-        layoutLineSegment(lineSegm, ctx);
+        if (!deferOttavaSegmentLayout) {
+            layoutLineSegment(lineSegm, ctx);
+        }
+    }
+
+    if (deferOttavaSegmentLayout) {
+        toOttava(item)->normalizeAdvancedAnchorPositionsForLayout();
+        for (SpannerSegment* segment : item->spannerSegments()) {
+            layoutLineSegment(toLineSegment(segment), ctx);
+        }
     }
 }
 
@@ -5737,7 +5770,12 @@ void TLayout::layoutTextLineBase(TextLineBase* item, LayoutContext& ctx)
 void TLayout::layoutTextLineBaseSegment(TextLineBaseSegment* item, LayoutContext& ctx)
 {
     TextLineBaseSegment::LayoutData* ldata = item->mutldata();
+    const size_t extraLinePoints = item->isOttavaSegment() && toOttavaSegment(item)->ottava()->advancedEnabled()
+                                   ? toOttavaSegment(item)->ottava()->advancedAnchorCount() : 0;
+    ldata->points.resize(std::max<size_t>(6, extraLinePoints + 6));
     ldata->npoints = 0;
+    ldata->lineStartIndex = 0;
+    ldata->lineEndIndex = 1;
     const TextLineBase* tl = item->textLineBase();
     const double spatium = tl->spatium();
     const bool isSingleOrBegin = item->isSingleBeginType();
@@ -5835,6 +5873,8 @@ void TLayout::layoutTextLineBaseSegment(TextLineBaseSegment* item, LayoutContext
         ldata->npoints = 2;
         ldata->points[0] = pp1;
         ldata->points[1] = pp2;
+        ldata->lineStartIndex = 0;
+        ldata->lineEndIndex = 1;
         ldata->lineLength = sqrt(PointF::dotProduct(pp2 - pp1, pp2 - pp1));
 
         item->setbbox(TextLineBaseSegment::boundingBoxOfLine(pp1, pp2, lineWidth / 2, isDottedLine));
@@ -5984,7 +6024,9 @@ void TLayout::layoutTextLineBaseSegment(TextLineBaseSegment* item, LayoutContext
             }
         }
 
+        ldata->lineStartIndex = ldata->npoints;
         ldata->points[ldata->npoints++] = pp1;
+        ldata->lineEndIndex = ldata->npoints;
         PointF& pp22 = ldata->points[ldata->npoints++] = pp2; // Keep a reference so that we can modify later
 
         if (endHook) {

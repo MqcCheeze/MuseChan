@@ -26,21 +26,47 @@ import Muse.UiComponents
 InspectorPropertyView {
     id: root
 
+    property bool multiLine: false
+
     visible: Boolean(propertyItem)
 
     navigationName: "TextSection"
 
     function focusOnFirst() {
-        textField.navigation.requestActive()
+        if (root.multiLine) {
+            textArea.navigation.requestActive()
+        } else {
+            textField.navigation.requestActive()
+        }
     }
 
     TextInputField {
         id: textField
+        visible: !root.multiLine
         isIndeterminate: root.propertyItem ? root.propertyItem.isUndefined : false
         currentText: root.propertyItem ? root.propertyItem.value : ""
         enabled: root.propertyItem ? root.propertyItem.isEnabled : false
 
         navigation.name: root.navigationName + " TextInputField"
+        navigation.panel: root.navigationPanel
+        navigation.row: root.navigationRowStart + 1
+        navigation.accessible.name: root.titleText + " " + currentText
+
+        onTextEditingFinished: function(newTextValue) {
+            if (root.propertyItem) {
+                root.propertyItem.value = newTextValue
+            }
+        }
+    }
+
+    TextInputArea {
+        id: textArea
+        visible: root.multiLine
+        currentText: root.propertyItem ? root.propertyItem.value : ""
+        enabled: root.propertyItem ? root.propertyItem.isEnabled : false
+        resizeVerticallyWithText: true
+
+        navigation.name: root.navigationName + " TextInputArea"
         navigation.panel: root.navigationPanel
         navigation.row: root.navigationRowStart + 1
         navigation.accessible.name: root.titleText + " " + currentText

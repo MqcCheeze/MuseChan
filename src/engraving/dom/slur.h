@@ -25,6 +25,9 @@
 #include "slurtie.h"
 
 #include "global/allocator.h"
+#include <array>
+#include <utility>
+#include <vector>
 
 namespace mu::engraving {
 //---------------------------------------------------------
@@ -42,16 +45,33 @@ class SlurSegment : public SlurTieSegment
     M_PROPERTY2(PointF, endPointOff2, setEndPointOff2, PointF(0.0, 0.0))
 
 public:
+    struct AdvancedAnchorState {
+        PointF bezier1Offset;
+        PointF bezier2Offset;
+        std::vector<PointF> extraOffsets;
+        std::vector<double> angles;
+        double startAngle = 0.0;
+        double endAngle = 0.0;
+        std::vector<double> extraPositions;
+    };
+
     SlurSegment(System* parent, ElementType type = ElementType::SLUR_SEGMENT);
     SlurSegment(const SlurSegment& ss);
 
     SlurSegment* clone() const override { return new SlurSegment(*this); }
 
     bool isEdited() const;
+    bool isUserModified() const override;
+    void reset() override;
+    void startEdit(EditData& ed) override;
     bool isEndPointsEdited() const;
+    int gripsCount() const override;
+    std::vector<PointF> gripsPositions(const EditData& ed = EditData()) const override;
     bool isEditAllowed(EditData&) const override;
     bool edit(EditData&) override;
 
+    void startDragGrip(EditData& ed) override;
+    void endDragGrip(EditData& ed) override;
     void dragGrip(EditData& ed) override;
 
     Slur* slur() const { return toSlur(spanner()); }
@@ -61,9 +81,44 @@ public:
     double dottedWidth() const override;
 
     Color curColor(const rendering::PaintOptions& opt) const override;
+    int advancedAnchorCount() const;
+    PointF advancedAnchorOffset(int index) const;
+    double advancedAnchorPositionParameter(int index) const;
+    double advancedAnchorAngle(int index) const;
+    bool hasAdvancedBendAngles() const;
+    PointF advancedAnchorAngleGripPosition(int index) const;
+    int activeAdvancedAnchor() const { return m_activeAdvancedAnchor; }
+    AdvancedAnchorState advancedAnchorState() const;
+    AdvancedAnchorState advancedAnchorStateWithAddedAnchor() const;
+    void setAdvancedAnchorState(const AdvancedAnchorState& state);
+    void undoChangeAdvancedAnchorState(const AdvancedAnchorState& state);
+    PointF advancedAnchorPosition(int index) const;
+    const std::vector<PointF>& advancedAnchorPositions() const { return m_advancedAnchorPositions; }
+    void setAdvancedAnchorPositions(std::vector<PointF> positions) { m_advancedAnchorPositions = std::move(positions); }
+    const std::vector<std::array<PointF, 4>>& advancedAnchorCurves() const { return m_advancedAnchorCurves; }
+    void setAdvancedAnchorCurves(std::vector<std::array<PointF, 4>> curves) { m_advancedAnchorCurves = std::move(curves); }
+    void setAdvancedAnchorOffset(int index, PointF offset);
+    void setAdvancedAnchorAngle(int index, double angle);
+    void appendAdvancedAnchorAngle(double angle);
+    void appendAdvancedAnchor(PointF offset);
+    void appendAdvancedAnchorPosition(double position);
+    void addAdvancedAnchor();
+    void removeAdvancedAnchor(int index);
+    void resetAdvancedAnchors();
 
 protected:
     void changeAnchor(EditData&, EngravingItem*) override;
+private:
+    std::vector<PointF> m_extraAnchorOffsets;
+    std::vector<double> m_extraAnchorPositions;
+    std::vector<double> m_advancedAnchorAngles;
+    double m_startAngle = 0.0;
+    double m_endAngle = 0.0;
+    int m_activeAdvancedAnchor = -1;
+    AdvancedAnchorState m_dragStartAdvancedAnchorState;
+    bool m_hasDragStartAdvancedAnchorState = false;
+    std::vector<PointF> m_advancedAnchorPositions;
+    std::vector<std::array<PointF, 4>> m_advancedAnchorCurves;
 };
 
 //---------------------------------------------------------
@@ -128,6 +183,8 @@ public:
     void setOutgoing(bool outgoing);
     bool isIncoming() const;
     bool isOutgoing() const;
+    bool advancedEnabled() const { return m_advancedEnabled; }
+    void setAdvancedEnabled(bool value) { m_advancedEnabled = value; }
 
     void undoChangeStartEndElements(ChordRest* scr, ChordRest* ecr);
 
@@ -141,5 +198,6 @@ private:
     friend class Factory;
 
     StemFloated m_stemFloated; // end point position is attached to stem but floated towards the note
+    bool m_advancedEnabled = false;
 };
 } // namespace mu::engraving

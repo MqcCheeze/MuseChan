@@ -36,15 +36,16 @@ class XmlReader : public muse::XmlStreamReader
 {
 public:
 
-    XmlReader() = default;
+    XmlReader()
+        : XmlStreamReader(true) {}
     XmlReader(const muse::ByteArray& d)
-        : XmlStreamReader(d) {}
+        : XmlStreamReader(d, true) {}
     XmlReader(muse::io::IODevice* d)
-        : XmlStreamReader(d) {}
+        : XmlStreamReader(d, true) {}
 
 #ifndef NO_QT_SUPPORT
     XmlReader(const QByteArray& d)
-        : XmlStreamReader(d) {}
+        : XmlStreamReader(d, true) {}
 #endif
 
     XmlReader(const XmlReader&) = delete;

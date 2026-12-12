@@ -68,6 +68,7 @@ class Glissando final : public SLine
     M_PROPERTY(double, fontSize, setFontSize)
     M_PROPERTY(bool, showText, setShowText)
     M_PROPERTY(FontStyle, fontStyle, setFontStyle)
+    M_PROPERTY(double, letterSpacing, setLetterSpacing)
     M_PROPERTY(int, easeIn, setEaseIn)
     M_PROPERTY(int, easeOut, setEaseOut)
 

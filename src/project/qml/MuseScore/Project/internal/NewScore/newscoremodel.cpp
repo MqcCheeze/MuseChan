@@ -21,6 +21,7 @@
  */
 #include "newscoremodel.h"
 #include "ui/view/musicalsymbolcodes.h"
+#include "translation.h"
 #include "log.h"
 
 using namespace mu::project;
@@ -69,15 +70,26 @@ ProjectCreateOptions NewScoreModel::parseOptions(const QVariantMap& info) const
 {
     ProjectCreateOptions projectOptions;
 
+    projectOptions.templatePath = info["templatePath"].toString();
     projectOptions.title = info["title"].toString();
+    if (!projectOptions.templatePath.empty() && projectOptions.title == muse::qtrc("project", "Untitled score")) {
+        projectOptions.title.clear();
+    }
+    if (projectOptions.title.isEmpty() && projectOptions.templatePath.empty()) {
+        projectOptions.title = muse::qtrc("project", "Untitled score");
+    }
     projectOptions.subtitle = info["subtitle"].toString();
     projectOptions.composer = info["composer"].toString();
     projectOptions.lyricist = info["lyricist"].toString();
+    if (!projectOptions.templatePath.empty()
+        && projectOptions.composer == muse::qtrc("project", "Composer / arranger")) {
+        projectOptions.composer.clear();
+    }
     projectOptions.copyright = info["copyright"].toString();
 
-    projectOptions.templatePath = info["templatePath"].toString();
-
     ScoreCreateOptions& scoreOptions = projectOptions.scoreOptions;
+
+    scoreOptions.copyPageSettingsFromTemplate = info["copyPageSettingsFromTemplate"].toBool();
 
     scoreOptions.withTempo = info["withTempo"].toBool();
 

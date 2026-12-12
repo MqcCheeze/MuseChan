@@ -28,6 +28,9 @@
 #include "textlinebase.h"
 #include "property.h"
 
+#include <utility>
+#include <vector>
+
 namespace mu::engraving {
 //---------------------------------------------------------
 //   OttavaE
@@ -73,6 +76,13 @@ static const OttavaDefault ottavaDefault[] = {
     { OttavaType::OTTAVA_22MB, -36, "22mb", TranslatableString("engraving/ottavatype", "22ma bassa") }
 };
 
+struct OttavaAdvancedState {
+    bool enabled = false;
+    PointF startOffset;
+    PointF endOffset;
+    std::vector<PointF> anchors;
+};
+
 class Ottava;
 
 //---------------------------------------------------------
@@ -94,11 +104,30 @@ public:
     Ottava* ottava() const { return (Ottava*)spanner(); }
 
     EngravingObject* propertyDelegate(Pid) const override;
+    int advancedGripStart() const;
+    int gripsCount() const override;
+    std::vector<PointF> gripsPositions(const EditData& ed = EditData()) const override;
+    void startDragGrip(EditData& ed) override;
+    void dragGrip(EditData& ed) override;
+    void endDragGrip(EditData& ed) override;
+    void reset() override;
+    void applyAdvancedAnchorsToLayout();
+    std::pair<double, double> anchorPositionRange() const;
+    PointF snappedAdvancedAnchor(int anchorIndex, PointF anchor) const;
 
     bool canBeExcludedFromOtherParts() const override { return true; }
 
 private:
     void rebaseOffsetsOnAnchorChanged(Grip grip, const PointF& oldPos, System* sys) override;
+    std::vector<int> advancedAnchorIndices() const;
+    PointF advancedAnchorGripPosition(int index) const;
+    PointF lineStartPosition() const;
+    PointF lineEndPosition() const;
+    OttavaAdvancedState m_dragStartAdvancedState;
+    PointF m_dragStartAdvancedAnchorGripPosition;
+    PointF m_dragAdvancedAnchorDragDelta;
+    int m_dragAdvancedAnchorIndex = -1;
+    bool m_hasAdvancedDragState = false;
 };
 
 //---------------------------------------------------------
@@ -125,8 +154,24 @@ public:
 
     bool numbersOnly() const { return m_numbersOnly; }
     void setNumbersOnly(bool val);
+    bool advancedEnabled() const { return m_advancedEnabled; }
+    void setAdvancedEnabled(bool val) { m_advancedEnabled = val; }
+    PointF advancedStartOffset() const { return m_advancedStartOffset; }
+    PointF advancedEndOffset() const { return m_advancedEndOffset; }
+    int advancedAnchorCount() const { return static_cast<int>(m_advancedAnchors.size()); }
+    PointF advancedAnchor(int index) const;
+    PointF snappedAdvancedAnchor(int index, PointF anchor) const;
+    bool advancedAnchorPositionsAreTimeBased() const { return m_advancedAnchorPositionsAreTimeBased; }
+    void setAdvancedAnchorPositionsAreTimeBased(bool value) { m_advancedAnchorPositionsAreTimeBased = value; }
+    void normalizeAdvancedAnchorPositionsForLayout();
+    OttavaAdvancedState advancedState() const { return { m_advancedEnabled, m_advancedStartOffset, m_advancedEndOffset, m_advancedAnchors }; }
+    OttavaAdvancedState advancedStateWithAddedAnchor(double rangeStart = 0.0, double rangeEnd = 1.0) const;
+    void setAdvancedState(const OttavaAdvancedState& state);
+    void undoChangeAdvancedState(const OttavaAdvancedState& state);
+    void appendAdvancedAnchor(PointF anchor) { m_advancedAnchors.push_back(anchor); }
 
     void setPlacement(PlacementV);
+    void reset() override;
 
     LineSegment* createLineSegment(System* parent) override;
     int pitchShift() const;
@@ -149,11 +194,20 @@ private:
     friend class OttavaSegment;
 
     void updateStyledProperties();
+    std::pair<double, double> segmentPositionRange(const OttavaSegment* segment) const;
+    std::pair<double, double> legacySegmentPositionRange(const OttavaSegment* segment) const;
+    std::vector<int> advancedAnchorIndices(const OttavaSegment* segment) const;
+    void setAdvancedAnchor(int index, PointF anchor);
     Sid getPropertyStyle(Pid) const override;
     void undoChangeProperty(Pid id, const PropertyValue&, PropertyFlags ps) override;
 
     OttavaType m_ottavaType = OttavaType::OTTAVA_8VA;
     bool m_numbersOnly = false;
+    bool m_advancedEnabled = false;
+    bool m_advancedAnchorPositionsAreTimeBased = true;
+    PointF m_advancedStartOffset;
+    PointF m_advancedEndOffset;
+    std::vector<PointF> m_advancedAnchors;
 };
 } // namespace mu::engraving
 

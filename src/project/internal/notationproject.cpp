@@ -37,6 +37,7 @@
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measurebase.h"
 #include "engraving/dom/repeatlist.h"
+#include "engraving/dom/text.h"
 #include "engraving/editing/editscoreproperties.h"
 #include "engraving/engravingerrors.h"
 #include "engraving/engravingproject.h"
@@ -81,6 +82,25 @@ static void setupScoreMetaTags(mu::engraving::MasterScore* masterScore, const Pr
     if (!projectOptions.templatePath.empty()) {
         masterScore->setMetaTag(CREATION_DATE_TAG, QDate::currentDate().toString(Qt::ISODate));
     }
+}
+
+static void preserveTemplateTextForBlankFields(mu::engraving::MasterScore* masterScore, const ProjectCreateOptions& projectOptions)
+{
+    auto preserveText = [masterScore](mu::engraving::TextStyleType style, const QString& optionValue, const QString& tag) {
+        if (!optionValue.isEmpty()) {
+            return;
+        }
+
+        mu::engraving::Text* text = masterScore->getText(style);
+        if (text) {
+            masterScore->setMetaTag(tag, text->plainText().toQString());
+        }
+    };
+
+    preserveText(mu::engraving::TextStyleType::TITLE, projectOptions.title, WORK_TITLE_TAG);
+    preserveText(mu::engraving::TextStyleType::SUBTITLE, projectOptions.subtitle, SUBTITLE_TAG);
+    preserveText(mu::engraving::TextStyleType::COMPOSER, projectOptions.composer, COMPOSER_TAG);
+    preserveText(mu::engraving::TextStyleType::LYRICIST, projectOptions.lyricist, LYRICIST_TAG);
 }
 
 QString NotationProject::scoreDefaultTitle()
@@ -399,6 +419,7 @@ Ret NotationProject::loadTemplate(const ProjectCreateOptions& projectOptions)
 
         mu::engraving::MasterScore* masterScore = m_masterNotation->masterScore();
         setupScoreMetaTags(masterScore, projectOptions);
+        preserveTemplateTextForBlankFields(masterScore, projectOptions);
 
         m_masterNotation->notation()->undoStack()->lock();
         m_masterNotation->applyOptions(masterScore, projectOptions.scoreOptions, true /*createdFromTemplate*/);
@@ -449,7 +470,8 @@ QString NotationProject::displayName() const
         return m_cloudInfo.name;
     }
 
-    bool isSuffixInteresting = io::suffix(m_path) != engraving::MSCZ;
+    const std::string suffix = io::suffix(m_path);
+    bool isSuffixInteresting = suffix != engraving::MSCZ && suffix != engraving::MSCZCHAN;
     return io::filename(m_path, isSuffixInteresting).toQString();
 }
 

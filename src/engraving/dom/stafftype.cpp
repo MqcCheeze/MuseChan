@@ -364,6 +364,9 @@ void StaffType::setFretTextStyle(const TextStyleType& val)
             double fontSize = style().styleD(property.sid);
             setFretFontSize(fontSize);
         } break;
+        case TextStylePropertyType::LetterSpacing: {
+            m_fretFont.setLetterSpacing(style().styleD(property.sid));
+        } break;
         case TextStylePropertyType::Offset: {
             PointF offset = style().styleV(property.sid).value<PointF>();
             setFretFontUserY(offset.y());

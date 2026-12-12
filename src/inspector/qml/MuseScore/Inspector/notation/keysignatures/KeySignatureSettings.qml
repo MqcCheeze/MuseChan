@@ -78,4 +78,19 @@ Column {
             { text: qsTrc("inspector", "Locrian", "key signature mode"), value: KeySignatureTypes.MODE_LOCRIAN }
         ]
     }
+
+    SpinBoxPropertyView {
+        titleText: qsTrc("inspector", "Accidental spacing")
+        propertyItem: root.model ? root.model.accidentalSpacing : null
+
+        minValue: -100
+        maxValue: 100
+        step: 0.1
+        decimals: 2
+        measureUnitsSymbol: qsTrc("global", "sp")
+
+        navigationName: "Accidental spacing"
+        navigationPanel: root.navigationPanel
+        navigationRowStart: root.navigationRowStart + 3
+    }
 }

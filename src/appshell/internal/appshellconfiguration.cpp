@@ -225,7 +225,7 @@ std::string AppShellConfiguration::musicXMLLicenseDeedUrl() const
 
 std::string AppShellConfiguration::museScoreVersion() const
 {
-    return String(application()->version().toString() + u"." + application()->build()).toStdString();
+    return application()->fullVersion().toStdString();
 }
 
 std::string AppShellConfiguration::museScoreRevision() const

@@ -524,6 +524,7 @@ enum class BracketsType : unsigned char
 
 struct ScoreCreateOptions
 {
+    bool copyPageSettingsFromTemplate = false;
     bool withTempo = false;
     Tempo tempo;
 

@@ -663,8 +663,12 @@ void TWrite::write(const ChordBracket* item, XmlWriter& xml, WriteContext& ctx)
     xml.startElement(item);
 
     writeProperty(item, xml, Pid::BRACKET_HOOK_LEN);
+    if (item->verticalLength() > Spatium(0)) {
+        writeProperty(item, xml, Pid::BRACKET_VERTICAL_LEN);
+    }
     writeProperty(item, xml, Pid::BRACKET_HOOK_POS);
     writeProperty(item, xml, Pid::BRACKET_RIGHT_SIDE);
+    writeProperty(item, xml, Pid::BRACKET_AVOID_MORE_ELEMENTS);
 
     writeProperties(item, xml, ctx);
 
@@ -2173,6 +2177,7 @@ void TWrite::write(const KeySig* item, XmlWriter& xml, WriteContext& ctx)
         xml.tag("mode", TConv::toXml(item->mode()));
     }
 
+    writeProperty(item, xml, Pid::KEYSIG_ACCIDENTAL_SPACING);
     writeProperty(item, xml, Pid::SHOW_COURTESY);
     writeProperty(item, xml, Pid::IS_COURTESY);
 
@@ -2443,6 +2448,14 @@ void TWrite::write(const Ottava* item, XmlWriter& xml, WriteContext& ctx)
     writeProperty(item, xml, Pid::OTTAVA_TYPE);
     writeProperty(item, xml, Pid::PLACEMENT);
     writeProperty(item, xml, Pid::NUMBERS_ONLY);
+    const OttavaAdvancedState advancedState = item->advancedState();
+    xml.tag("advancedOttava", advancedState.enabled);
+    xml.tag("ottavaAnchorPositionsTimeBased", item->advancedAnchorPositionsAreTimeBased());
+    xml.tagPoint("ottavaStartAnchor", advancedState.startOffset);
+    xml.tagPoint("ottavaEndAnchor", advancedState.endOffset);
+    for (const PointF& anchor : advancedState.anchors) {
+        xml.tagPoint("ottavaAnchor", anchor);
+    }
 //      for (const StyledProperty& spp : *styledProperties())
 //            writeProperty(xml, spp.pid);
     writeProperties(static_cast<const TextLineBase*>(item), xml, ctx);
@@ -2695,6 +2708,9 @@ void TWrite::writeProperties(const SlurTie* item, XmlWriter& xml, WriteContext& 
     }
     writeProperty(item, xml, Pid::SLUR_DIRECTION);
     writeProperty(item, xml, Pid::SLUR_STYLE_TYPE);
+    if (item->isSlur()) {
+        writeProperty(item, xml, Pid::SLUR_ADVANCED_ENABLED);
+    }
 }
 
 void TWrite::writeSlur(const SlurTieSegment* seg, XmlWriter& xml, WriteContext& ctx, int no)
@@ -2717,6 +2733,31 @@ void TWrite::writeSlur(const SlurTieSegment* seg, XmlWriter& xml, WriteContext& 
     }
     if (!seg->ups(Grip::END).off.isNull()) {
         xml.tagPoint("o4", seg->ups(Grip::END).off / _spatium);
+    }
+    if (seg->isSlurSegment()) {
+        const SlurSegment* slurSegment = toSlurSegment(seg);
+        const SlurSegment::AdvancedAnchorState anchorState = slurSegment->advancedAnchorState();
+        if (!RealIsEqual(slurSegment->advancedAnchorAngle(-1), 0.0)) {
+            xml.tag("advancedStartAngle", slurSegment->advancedAnchorAngle(-1));
+        }
+        if (!RealIsEqual(slurSegment->advancedAnchorAngle(slurSegment->advancedAnchorCount()), 0.0)) {
+            xml.tag("advancedEndAngle", slurSegment->advancedAnchorAngle(slurSegment->advancedAnchorCount()));
+        }
+        for (int i = 2; i < slurSegment->advancedAnchorCount(); ++i) {
+            xml.tagPoint("advancedAnchor", slurSegment->advancedAnchorOffset(i) / _spatium);
+            if (i - 2 < static_cast<int>(anchorState.extraPositions.size())) {
+                xml.tag("advancedAnchorPosition", anchorState.extraPositions[size_t(i - 2)]);
+            }
+        }
+        bool hasBendAngles = false;
+        for (int i = 0; i < slurSegment->advancedAnchorCount(); ++i) {
+            hasBendAngles = hasBendAngles || !RealIsEqual(slurSegment->advancedAnchorAngle(i), 0.0);
+        }
+        if (hasBendAngles) {
+            for (int i = 0; i < slurSegment->advancedAnchorCount(); ++i) {
+                xml.tag("advancedAnchorAngle", slurSegment->advancedAnchorAngle(i));
+            }
+        }
     }
 
     if (seg->isHammerOnPullOffSegment()) {

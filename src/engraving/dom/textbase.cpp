@@ -923,6 +923,7 @@ Font TextFragment::font(const TextBase* t) const
     assert(m > 0.0);
 
     font.setPointSizeF(m * t->mag());
+    font.setLetterSpacing(t->textLetterSpacing());
     return font;
 }
 
@@ -1530,6 +1531,7 @@ TextBase::TextBase(const ElementType& type, EngravingItem* parent, TextStyleType
     : EngravingItem(type, parent, f | ElementFlag::MOVABLE)
 {
     m_textLineSpacing        = 1.0;
+    m_textLetterSpacing      = 0.0;
     m_textStyleType          = tid;
     m_bgColor                = Color::transparent;
     m_frameColor             = Color::BLACK;
@@ -1560,6 +1562,7 @@ TextBase::TextBase(const TextBase& st)
 
     m_textStyleType               = st.m_textStyleType;
     m_textLineSpacing             = st.m_textLineSpacing;
+    m_textLetterSpacing           = st.m_textLetterSpacing;
     m_bgColor                     = st.m_bgColor;
     m_frameColor                  = st.m_frameColor;
     m_align                       = st.m_align;
@@ -2552,6 +2555,7 @@ Font TextBase::font() const
     }
     Font f(family(), Font::Type::Unknown);
     f.setPointSizeF(m);
+    f.setLetterSpacing(textLetterSpacing());
     f.setBold(bold());
     f.setItalic(italic());
     if (underline()) {
@@ -2609,6 +2613,8 @@ PropertyValue TextBase::getProperty(Pid propertyId) const
         return static_cast<int>(m_cursor->selectedFragmentsFormat().style());
     case Pid::TEXT_LINE_SPACING:
         return textLineSpacing();
+    case Pid::TEXT_LETTER_SPACING:
+        return textLetterSpacing();
     case Pid::FRAME_TYPE:
         return static_cast<int>(frameType());
     case Pid::FRAME_WIDTH:
@@ -2678,6 +2684,9 @@ bool TextBase::setProperty(Pid pid, const PropertyValue& v)
         break;
     case Pid::TEXT_LINE_SPACING:
         setTextLineSpacing(v.toReal());
+        break;
+    case Pid::TEXT_LETTER_SPACING:
+        setTextLetterSpacing(v.toReal());
         break;
     case Pid::FRAME_TYPE:
         setFrameType(FrameType(v.toInt()));

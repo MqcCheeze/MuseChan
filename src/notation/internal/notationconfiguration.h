@@ -70,6 +70,12 @@ public:
     bool foregroundUseColor() const override;
     void setForegroundUseColor(bool value) override;
 
+    bool foregroundImageFill() const override;
+    void setForegroundImageFill(bool value) override;
+
+    int foregroundImageOpacity() const override;
+    void setForegroundImageOpacity(int value) override;
+
     void resetForeground() override;
 
     muse::async::Notification foregroundChanged() const override;

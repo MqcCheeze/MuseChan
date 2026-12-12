@@ -22,7 +22,10 @@
 
 #include "chordbracketsettingsmodel.h"
 
+#include <cmath>
+
 #include "engraving/dom/arpeggio.h"
+#include "engraving/dom/chordbracket.h"
 
 using namespace mu::inspector;
 using namespace mu::engraving;
@@ -43,6 +46,8 @@ void ChordBracketSettingsModel::createProperties()
     m_bracketRightSide = buildPropertyItem(Pid::BRACKET_RIGHT_SIDE);
     m_hookPos = buildPropertyItem(Pid::BRACKET_HOOK_POS);
     m_hookLen = buildPropertyItem(Pid::BRACKET_HOOK_LEN);
+    m_verticalLen = buildPropertyItem(Pid::BRACKET_VERTICAL_LEN);
+    m_avoidMoreElements = buildPropertyItem(Pid::BRACKET_AVOID_MORE_ELEMENTS);
 }
 
 void ChordBracketSettingsModel::loadProperties()
@@ -50,6 +55,36 @@ void ChordBracketSettingsModel::loadProperties()
     loadPropertyItem(m_bracketRightSide);
     loadPropertyItem(m_hookPos);
     loadPropertyItem(m_hookLen);
+    loadPropertyItem(m_verticalLen);
+    loadPropertyItem(m_avoidMoreElements);
+
+    bool allChordBrackets = !m_elementList.isEmpty();
+    bool hasVerticalLength = false;
+    bool hasUndefinedVerticalLength = false;
+    double verticalLength = 0.0;
+    for (EngravingItem* item : m_elementList) {
+        if (!item->isChordBracket()) {
+            allChordBrackets = false;
+            break;
+        }
+
+        const ChordBracket* bracket = toChordBracket(item);
+        double currentLength = bracket->verticalLength().val();
+        if (currentLength == 0.0 && bracket->ldata()) {
+            currentLength = bracket->ldata()->bottom / bracket->spatium();
+        }
+
+        if (!hasVerticalLength) {
+            verticalLength = currentLength;
+            hasVerticalLength = true;
+        } else if (std::abs(verticalLength - currentLength) > 1e-6) {
+            hasUndefinedVerticalLength = true;
+            break;
+        }
+    }
+    if (allChordBrackets && hasVerticalLength) {
+        m_verticalLen->updateCurrentValue(hasUndefinedVerticalLength ? QVariant() : QVariant(verticalLength));
+    }
 
     updateIsBracket();
 }
@@ -58,6 +93,14 @@ void ChordBracketSettingsModel::resetProperties()
 {
     m_bracketRightSide->resetToDefault();
     m_hookPos->resetToDefault();
+    m_hookLen->resetToDefault();
+    m_verticalLen->resetToDefault();
+    m_avoidMoreElements->resetToDefault();
+}
+
+void ChordBracketSettingsModel::onNotationChanged(const PropertyIdSet&, const StyleIdSet&)
+{
+    loadProperties();
 }
 
 void ChordBracketSettingsModel::updateIsBracket()

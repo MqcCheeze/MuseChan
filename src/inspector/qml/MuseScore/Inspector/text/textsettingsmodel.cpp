@@ -60,6 +60,7 @@ void TextSettingsModel::createProperties()
     m_fontStyle = buildPropertyItem(Pid::FONT_STYLE);
     m_fontSize = buildPropertyItem(Pid::FONT_SIZE);
     m_textLineSpacing = buildPropertyItem(mu::engraving::Pid::TEXT_LINE_SPACING);
+    m_textLetterSpacing = buildPropertyItem(mu::engraving::Pid::TEXT_LETTER_SPACING);
 
     m_horizontalAlignment = buildPropertyItem(mu::engraving::Pid::ALIGN, [this](const mu::engraving::Pid pid, const QVariant& newValue) {
         onPropertyValueChanged(pid, QVariantList({ newValue.toInt(), m_verticalAlignment->value().toInt() }));
@@ -127,11 +128,12 @@ void TextSettingsModel::requestElements()
 
 void TextSettingsModel::loadProperties()
 {
-    static const PropertyIdSet textPropertyIdSet {
+    PropertyIdSet textPropertyIdSet {
         Pid::FONT_FACE,
         Pid::FONT_STYLE,
         Pid::FONT_SIZE,
         Pid::TEXT_LINE_SPACING,
+        Pid::TEXT_LETTER_SPACING,
         Pid::ALIGN,
         Pid::POSITION,
         Pid::MUSIC_SYMBOL_SIZE,
@@ -183,6 +185,9 @@ void TextSettingsModel::loadProperties(const PropertyIdSet& propertyIdSet)
     if (muse::contains(propertyIdSet, Pid::TEXT_LINE_SPACING)) {
         loadPropertyItem(m_textLineSpacing, formatDoubleFunc);
     }
+    if (muse::contains(propertyIdSet, Pid::TEXT_LETTER_SPACING)) {
+        loadPropertyItem(m_textLetterSpacing, formatDoubleFunc);
+    }
 
     if (muse::contains(propertyIdSet, Pid::ALIGN)) {
         loadPropertyItem(m_horizontalAlignment, [](const QVariant& elementPropertyValue) -> QVariant {
@@ -213,7 +218,6 @@ void TextSettingsModel::loadProperties(const PropertyIdSet& propertyIdSet)
     if (muse::contains(propertyIdSet, Pid::TEXT_SIZE_SPATIUM_DEPENDENT)) {
         loadPropertyItem(m_isSizeSpatiumDependent);
     }
-
     if (muse::contains(propertyIdSet, Pid::FRAME_TYPE)) {
         loadPropertyItem(m_frameType);
     }
@@ -269,6 +273,7 @@ void TextSettingsModel::resetProperties()
     m_fontStyle->resetToDefault();
     m_fontSize->resetToDefault();
     m_textLineSpacing->resetToDefault();
+    m_textLetterSpacing->resetToDefault();
     m_isSizeSpatiumDependent->resetToDefault();
     m_symbolSize->resetToDefault();
     m_symbolScale->resetToDefault();
@@ -339,6 +344,11 @@ PropertyItem* TextSettingsModel::fontSize() const
 PropertyItem* TextSettingsModel::textLineSpacing() const
 {
     return m_textLineSpacing;
+}
+
+PropertyItem* TextSettingsModel::textLetterSpacing() const
+{
+    return m_textLetterSpacing;
 }
 
 PropertyItem* TextSettingsModel::horizontalAlignment() const
