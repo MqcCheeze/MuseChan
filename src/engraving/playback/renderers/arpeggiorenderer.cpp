@@ -89,11 +89,18 @@ void ArpeggioRenderer::doRender(const EngravingItem* item, const mpe::Articulati
     }
 
     const int stepsCount = static_cast<int>(chord->notes().size());
+    if (stepsCount == 0) {
+        return;
+    }
+
     const usecs_t offsetStep = timestampOffsetStep(ctx, stepsCount);
     const double stretch = arpeggio->Stretch();
+    const std::map<int, const Note*> notes = arpeggioNotes(chord);
+    const timestamp_t startOffset = arpeggio->startBefore() && !notes.empty()
+                                    ? offsetStep * (notes.size() - 1) * stretch : 0;
 
     auto renderEvent = [&](const Note* note, const int stepNumber) {
-        const timestamp_t offset = offsetStep * stepNumber * stretch;
+        const timestamp_t offset = static_cast<timestamp_t>(offsetStep * stepNumber * stretch) - startOffset;
 
         RenderingContext noteCtx(ctx);
         noteCtx.nominalTimestamp += offset;
@@ -101,8 +108,6 @@ void ArpeggioRenderer::doRender(const EngravingItem* item, const mpe::Articulati
 
         NoteRenderer::render(note, noteCtx, result);
     };
-
-    const std::map<int, const Note*> notes = arpeggioNotes(chord);
 
     if (isDirectionUp(preferredType)) {
         for (auto it = notes.begin(); it != notes.end(); ++it) {

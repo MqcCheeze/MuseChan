@@ -32,7 +32,7 @@ using namespace mu::engraving;
 using namespace mu::engraving::compat;
 using namespace mu::engraving::write;
 
-void WriteScoreHook::onWriteStyle302(Score* score, XmlWriter& xml)
+void WriteScoreHook::onWriteStyle302(Score* score, XmlWriter& xml, bool museScoreCompatibility)
 {
     bool isWriteStyle = false;
 
@@ -47,7 +47,7 @@ void WriteScoreHook::onWriteStyle302(Score* score, XmlWriter& xml)
     }
 
     if (isWriteStyle) {
-        score->style().save(xml, true);     // save only differences to builtin style (logic from 3.)
+        score->style().save(xml, true, museScoreCompatibility);
     }
 }
 

@@ -63,6 +63,10 @@ void PauseMap::calculate(const Score* s)
         int endTick    = rs->endTick();
         int tickOffset = rs->utick - rs->tick;
 
+        // A jump can land between tempo markings. Restore the tempo at the
+        // destination even when there is no tempo event at that exact tick.
+        m_tempomapWithPauses->setTempo(tickWithPauses(rs->utick), tempomap->tempo(startTick));
+
         auto se = tempomap->lower_bound(startTick);
         auto ee = tempomap->lower_bound(endTick + 1);   // +1 to include first tick of next RepeatSegment
 

@@ -24,6 +24,7 @@
 
 #include "dom/arpeggio.h"
 #include "dom/note.h"
+#include "dom/navigate.h"
 #include "dom/staff.h"
 #include "dom/swing.h"
 #include "dom/tremolosinglechord.h"
@@ -318,6 +319,23 @@ void NoteRenderer::applySwingIfNeed(const Note* note, NominalNoteCtx& noteCtx)
 NominalNoteCtx NoteRenderer::buildNominalNoteCtx(const Note* note, const RenderingContext& ctx)
 {
     NominalNoteCtx noteCtx(note, ctx);
+    const Chord* chord = note->chord();
+    if (!chord->isGrace()) {
+        ChordRestNavigateOptions options;
+        options.skipGrace = true;
+        const ChordRest* next = nextChordRest(chord, options);
+        if (next && next->isChord() && next->tick() == chord->endTick()) {
+            int stolenTicks = 0;
+            for (const Chord* grace : toChord(next)->graceNotesBefore(true)) {
+                if (grace->noteType() == NoteType::ACCIACCATURA) {
+                    stolenTicks += std::max(1, grace->durationTypeTicks().ticks() / 8);
+                }
+            }
+            const duration_t stolen = durationFromTempoAndTicks(ctx.beatsPerSecond.val, stolenTicks);
+            noteCtx.duration = std::max<duration_t>(1, noteCtx.duration - stolen);
+        }
+    }
+    noteCtx.duration *= note->chord()->playbackTimeStretch();
     NoteArticulationsParser::buildNoteArticulationMap(note, ctx, noteCtx.articulations);
 
     return noteCtx;

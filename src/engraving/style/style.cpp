@@ -703,22 +703,25 @@ void MStyle::read(XmlReader& e, compat::ReadChordListHook* readChordListHook, in
     }
 }
 
-bool MStyle::write(IODevice* device)
+bool MStyle::write(IODevice* device, bool museScoreCompatibility)
 {
     XmlWriter xml(device);
     xml.startDocument();
     xml.startElement("museScore", { { "version", Constants::MSC_VERSION_STR } });
-    save(xml, false);
+    save(xml, false, museScoreCompatibility);
     xml.endElement();
     return true;
 }
 
-void MStyle::save(XmlWriter& xml, bool optimize)
+void MStyle::save(XmlWriter& xml, bool optimize, bool museScoreCompatibility)
 {
     xml.startElement("Style");
 
     for (const StyleDef::StyleValue& st : StyleDef::styleValues) {
         Sid idx = st.sid;
+        if (museScoreCompatibility && idx == Sid::keySigAccidentalSpacing) {
+            continue;
+        }
         if (idx == Sid::spatium) {         // special handling for spatium
             continue;
         }

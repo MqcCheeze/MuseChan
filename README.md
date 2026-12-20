@@ -9,6 +9,8 @@ MuseScore Studio is an open source and free music notation software. For support
 
 ## MuseChan changes
 
+- Added a playback option for arpeggios to start before the beat
+- Improved MIDI export to space glissando notes evenly, proper grace note exporting, better repeats and coda support
 - Added advanced slur options for adding more anchor points
 - Added advanced ottava options for dynamically adding diagonal lines
 - Added controls for adjusting accidental spacing in key signatures and score-wide styles
@@ -23,6 +25,11 @@ MuseScore Studio is an open source and free music notation software. For support
 - Preserved template text when the corresponding new-score field is left empty
 - Fixed saving blank spaces with different font sizes to files, palettes, and the clipboard
 - Fixed the offset controls for copyright text and page numbers
+
+## For your information
+All files are now saved as .msczchan files. If you would like others who don't use this fork to be able to open your scores, you can export as an .mscz file (the MuseScore format). Note: All custom styling in this fork will be discarded and removed
+
+
 
 ## Features
 

@@ -33,6 +33,7 @@
 #include "chord.h"
 #include "clef.h"
 #include "factory.h"
+#include "fermata.h"
 #include "figuredbass.h"
 #include "harmony.h"
 #include "harppedaldiagram.h"
@@ -66,6 +67,28 @@ using namespace mu;
 using namespace mu::engraving;
 
 namespace mu::engraving {
+
+double ChordRest::playbackTimeStretch() const
+{
+    double stretch = 0.0;
+    auto includeFermata = [&stretch](const EngravingItem* item) {
+        if (item && item->isFermata() && toFermata(item)->play()) {
+            stretch = std::max(stretch, toFermata(item)->timeStretch());
+        }
+    };
+    for (const EngravingItem* item : el()) {
+        includeFermata(item);
+    }
+    if (explicitParent() && explicitParent()->isSegment()) {
+        for (const EngravingItem* item : toSegment(explicitParent())->annotations()) {
+            if (item->track() == track()) {
+                includeFermata(item);
+            }
+        }
+    }
+    return stretch > 0.0 ? stretch : 1.0;
+}
+
 //---------------------------------------------------------
 //   ChordRest
 //---------------------------------------------------------

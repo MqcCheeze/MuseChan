@@ -66,6 +66,9 @@ ExportDialogModel::ExportDialogModel(QObject* parent)
     };
 
     m_exportTypeList = {
+        ExportType::makeWithSuffixes({ "mscz" },
+                                     muse::qtrc("project/export", "MuseScore compatible (.mscz)"),
+                                     muse::qtrc("project/export", "MuseScore files")),
         ExportType::makeWithSuffixes({ "pdf" },
                                      muse::qtrc("project/export", "PDF file"),
                                      muse::qtrc("project/export", "PDF files"),

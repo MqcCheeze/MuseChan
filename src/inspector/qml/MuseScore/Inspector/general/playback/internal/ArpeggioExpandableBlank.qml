@@ -32,7 +32,7 @@ ExpandableBlank {
 
     required property ArpeggioPlaybackModel model
 
-    property int navigationRowEnd: contentItem.navigationRowEnd
+    property int navigationRowEnd: startBeforeSection.navigationRowEnd
 
     enabled: model ? !model.isEmpty : false
 
@@ -40,19 +40,35 @@ ExpandableBlank {
 
     width: parent.width
 
-    contentItemComponent: SpinBoxPropertyView {
-        titleText: qsTrc("inspector", "Spread delay")
-        propertyItem: root.model ? root.model.stretch : null
+    contentItemComponent: Column {
+        id: properties
 
-        anchors.left: parent.left
-        anchors.right: parent.horizontalCenter
-        anchors.rightMargin: 2
+        width: root.width
+        spacing: 12
 
-        navigationName: "Spread delay"
-        navigationPanel: root.navigation.panel
-        navigationRowStart: root.navigation.row + 1
+        SpinBoxPropertyView {
+            id: spreadSection
 
-        maxValue: 2
-        minValue: 0
+            titleText: qsTrc("inspector", "Spread delay")
+            propertyItem: root.model ? root.model.stretch : null
+            width: properties.width / 2 - 2
+
+            navigationName: "Spread delay"
+            navigationPanel: root.navigation.panel
+            navigationRowStart: root.navigation.row + 1
+
+            maxValue: 2
+            minValue: 0
+        }
+
+        CheckBoxPropertyView {
+            id: startBeforeSection
+
+            titleText: qsTrc("inspector", "Start before")
+            propertyItem: root.model ? root.model.startBefore : null
+
+            navigationPanel: root.navigation.panel
+            navigationRowStart: spreadSection.navigationRowEnd + 1
+        }
     }
 }

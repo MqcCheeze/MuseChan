@@ -85,6 +85,9 @@ public:
     bool playArpeggio() const { return m_playArpeggio; }
     void setPlayArpeggio(bool p) { m_playArpeggio = p; }
 
+    bool startBefore() const { return m_startBefore; }
+    void setStartBefore(bool val) { m_startBefore = val; }
+
     double Stretch() const { return m_stretch; }
     void setStretch(double val) { m_stretch = val; }
 
@@ -131,6 +134,7 @@ private:
 
     int m_span = 1;                // how many voices the arpeggio spans
     bool m_playArpeggio = true;
+    bool m_startBefore = false;
 
     double m_stretch = 1.0;
 };

@@ -504,6 +504,35 @@ void Score::setUpTempoMap()
             }
         }
 
+        // Restore the tempo from before the first gradual change since the last tempo marking.
+        int lastTempoMark = -1;
+        for (Measure* measure = firstMeasure(); measure; measure = measure->nextMeasure()) {
+            for (Segment& segment : measure->segments()) {
+                for (const EngravingItem* item : segment.annotations()) {
+                    if (!item->isTempoText()) {
+                        continue;
+                    }
+                    const TempoText* tempoText = toTempoText(item);
+                    if (!tempoText->playTempoText()) {
+                        continue;
+                    }
+                    const int tick = segment.tick().ticks();
+                    if (tempoText->isATempo() && tempoText->followText()) {
+                        for (const auto& pair : spanner()) {
+                            const Spanner* sp = pair.second;
+                            if (!sp || pair.first < lastTempoMark || pair.first >= tick || !sp->isGradualTempoChange()
+                                || !sp->playSpanner()) {
+                                continue;
+                            }
+                            tempomap()->setTempo(tick, tempomap()->tempo(pair.first));
+                            break;
+                        }
+                    }
+                    lastTempoMark = tick;
+                }
+            }
+        }
+
         if (tempomap()->empty()) {
             tempomap()->setTempo(0, Constants::DEFAULT_TEMPO);
         }
@@ -524,7 +553,7 @@ void Score::setUpTempoMap()
 void Score::rebuildTempoAndTimeSigMaps(Measure* measure, std::optional<BeatsPerSecond>& tempoPrimo)
 {
     if (isMaster()) {
-        // Reset tempo to set correct time stretch for fermata.
+        // Rebuild the tempo events for this measure.
         const Fraction& startTick = measure->tick();
         resetTempoRange(startTick, measure->endTick());
 
@@ -581,11 +610,8 @@ void Score::rebuildTempoAndTimeSigMaps(Measure* measure, std::optional<BeatsPerS
             if (!isMaster()) {
                 continue;
             }
-            double stretch = 0.0;
             for (EngravingItem* e : segment.annotations()) {
-                if (e->isFermata() && toFermata(e)->play()) {
-                    stretch = std::max(stretch, toFermata(e)->timeStretch());
-                } else if (e->isTempoText()) {
+                if (e->isTempoText()) {
                     TempoText* tt = toTempoText(e);
 
                     if (!tt->playTempoText()) {
@@ -611,30 +637,6 @@ void Score::rebuildTempoAndTimeSigMaps(Measure* measure, std::optional<BeatsPerS
                 }
             }
 
-            if (!RealIsNull(stretch) && !RealIsEqual(stretch, 1.0)) {
-                BeatsPerSecond otempo = tempomap()->tempo(segment.tick().ticks());
-                BeatsPerSecond ntempo = roundTempo(otempo.val / stretch);
-                tempomap()->setTempo(segment.tick().ticks(), ntempo);
-
-                Fraction tempoEndTick;
-
-                const Segment* nextActiveSegment = segment.next1();
-                while (nextActiveSegment && !nextActiveSegment->isActive()) {
-                    nextActiveSegment = nextActiveSegment->next1();
-                }
-
-                if (nextActiveSegment) {
-                    tempoEndTick = nextActiveSegment->tick();
-                } else {
-                    tempoEndTick = segment.tick() + segment.ticks();
-                }
-
-                Fraction etick = tempoEndTick - Fraction::eps();
-                auto e = tempomap()->find(etick.ticks());
-                if (e == tempomap()->end()) {
-                    tempomap()->setTempo(etick.ticks(), otempo);
-                }
-            }
         }
     }
 

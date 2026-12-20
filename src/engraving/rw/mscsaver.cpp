@@ -57,7 +57,7 @@ bool MscSaver::writeMscz(MasterScore* score, MscWriter& mscWriter, bool createTh
         ByteArray styleData;
         Buffer styleBuf(&styleData);
         styleBuf.open(IODevice::WriteOnly);
-        score->style().write(&styleBuf);
+        score->style().write(&styleBuf, ctx && ctx->museScoreCompatibility());
         mscWriter.writeStyleFile(styleData);
     }
 
@@ -98,7 +98,7 @@ bool MscSaver::writeMscz(MasterScore* score, MscWriter& mscWriter, bool createTh
                     ByteArray excerptStyleData;
                     Buffer styleStyleBuf(&excerptStyleData);
                     styleStyleBuf.open(IODevice::WriteOnly);
-                    partScore->style().write(&styleStyleBuf);
+                    partScore->style().write(&styleStyleBuf, ctx && ctx->museScoreCompatibility());
 
                     mscWriter.addExcerptStyleFile(excerpt->fileName(), excerptStyleData);
                 }
@@ -171,14 +171,14 @@ bool MscSaver::writeMscz(MasterScore* score, MscWriter& mscWriter, bool createTh
     return true;
 }
 
-bool MscSaver::exportPart(Score* partScore, MscWriter& mscWriter)
+bool MscSaver::exportPart(Score* partScore, MscWriter& mscWriter, const write::WriteContext* ctx)
 {
     // Write excerpt style as main
     {
         ByteArray excerptStyleData;
         Buffer styleStyleBuf(&excerptStyleData);
         styleStyleBuf.open(IODevice::WriteOnly);
-        partScore->style().write(&styleStyleBuf);
+        partScore->style().write(&styleStyleBuf, ctx && ctx->museScoreCompatibility());
 
         mscWriter.writeStyleFile(excerptStyleData);
     }
@@ -197,7 +197,11 @@ bool MscSaver::exportPart(Score* partScore, MscWriter& mscWriter)
         Buffer excerptBuf(&excerptData);
         excerptBuf.open(IODevice::WriteOnly);
 
-        rw::RWRegister::writer(partScore->iocContext())->writeScore(partScore, &excerptBuf);
+        WriteInOutData outData(partScore);
+        if (ctx) {
+            outData.ctx = *ctx;
+        }
+        rw::RWRegister::writer(partScore->iocContext())->writeScore(partScore, &excerptBuf, &outData);
 
         mscWriter.writeScoreFile(excerptData);
     }

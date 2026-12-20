@@ -155,7 +155,7 @@ void Writer::write(Score* score, XmlWriter& xml, WriteContext& ctx, compat::Writ
     xml.tag("Division", Constants::DIVISION);
     ctx.setCurTrack(muse::nidx);
 
-    hook.onWriteStyle302(score, xml);
+    hook.onWriteStyle302(score, xml, ctx.museScoreCompatibility());
 
     xml.tag("showInvisible", score->m_showInvisible);
     xml.tag("showUnprintable", score->m_showUnprintable);

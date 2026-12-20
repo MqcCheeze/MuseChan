@@ -69,6 +69,9 @@ public:
     bool clipboardmode() const { return _clipboardmode; }
     void setClipboardmode(bool v) { _clipboardmode = v; }
 
+    bool museScoreCompatibility() const { return _museScoreCompatibility; }
+    void setMuseScoreCompatibility(bool v) { _museScoreCompatibility = v; }
+
     void setFilter(const SelectionFilter& f) { _filter = f; }
     bool canWrite(const EngravingItem*) const;
     bool canWriteNoteIdx(size_t noteIdx, size_t totalNotesInChord) const;
@@ -85,6 +88,7 @@ public:
                && _curTrack == c._curTrack
                && _trackDiff == c._trackDiff
                && _clipboardmode == c._clipboardmode
+               && _museScoreCompatibility == c._museScoreCompatibility
                && _filter == c._filter
                && _range == c._range;
     }
@@ -101,6 +105,7 @@ private:
     int _trackDiff       { 0 };             // saved track is curTrack-trackDiff
 
     bool _clipboardmode  { false };     // used to modify write() behaviour
+    bool _museScoreCompatibility = false;
 
     std::optional<WriteRange> _range;
     std::optional<SelectionFilter> _filter;

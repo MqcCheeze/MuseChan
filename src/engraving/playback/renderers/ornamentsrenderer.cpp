@@ -439,14 +439,14 @@ void OrnamentsRenderer::createEvents(const ArticulationType type, NominalNoteCtx
 float DisclosurePattern::subNoteDurationTicks(const double bps) const
 {
     if (muse::RealIsEqualOrMore(bps, PRESTISSIMO_BPS_BOUND)) {
-        return boundaries.highTempoDurationTicks;
+        return std::max(QUAVER_TICKS / 8.f, boundaries.highTempoDurationTicks);
     }
 
     if (muse::RealIsEqualOrMore(bps, MODERATO_BPS_BOUND)) {
-        return boundaries.mediumTempoDurationTicks;
+        return std::max(QUAVER_TICKS / 8.f, boundaries.mediumTempoDurationTicks);
     }
 
-    return boundaries.lowTempoDurationTicks;
+    return std::max(QUAVER_TICKS / 8.f, boundaries.lowTempoDurationTicks);
 }
 
 DisclosurePattern DisclosurePattern::buildActualPattern(const Note* note, const IntervalsInfo& intervalsInfo, const double bps) const

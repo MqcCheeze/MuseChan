@@ -1737,6 +1737,8 @@ void TRead::read(Arpeggio* a, XmlReader& e, ReadContext& ctx)
             a->setPlayArpeggio(e.readBool());
         } else if (tag == "timeStretch") {
             a->setStretch(e.readDouble());
+        } else if (tag == "arpeggioStartBefore") {
+            a->setStartBefore(e.readBool());
         } else if (!readItemProperties(a, e, ctx)) {
             e.unknown();
         }

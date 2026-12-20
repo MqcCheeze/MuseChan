@@ -141,6 +141,7 @@ public:
     //! TODO Look like a hack, see using
     void addFermata(Fermata* f) { addEl(f); }
     void removeFermata(Fermata* f) { removeEl(f); }
+    double playbackTimeStretch() const;
     //! --------------------------------
 
     Slur* slur(const ChordRest* secondChordRest = nullptr) const;

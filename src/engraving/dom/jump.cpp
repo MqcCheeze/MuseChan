@@ -70,7 +70,19 @@ Jump::Jump(Measure* parent)
     : TextBase(ElementType::JUMP, parent, TextStyleType::REPEAT_RIGHT, ElementFlag::MOVABLE | ElementFlag::SYSTEM | ElementFlag::ON_STAFF)
 {
     initElementStyle(&jumpStyle);
-    m_playRepeats = false;
+}
+
+bool Jump::defaultPlayRepeats() const
+{
+    switch (jumpType()) {
+    case JumpType::DC:
+    case JumpType::DC_AL_FINE:
+    case JumpType::DC_AL_CODA:
+    case JumpType::DC_AL_DBLCODA:
+        return true;
+    default:
+        return false;
+    }
 }
 
 //---------------------------------------------------------
@@ -173,7 +185,7 @@ PropertyValue Jump::propertyDefault(Pid propertyId) const
     case Pid::CONTINUE_AT:
         return String();
     case Pid::PLAY_REPEATS:
-        return false;
+        return defaultPlayRepeats();
     case Pid::PLACEMENT:
         return PlacementV::ABOVE;
     default:

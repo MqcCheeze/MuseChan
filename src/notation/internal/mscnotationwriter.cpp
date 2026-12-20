@@ -27,6 +27,8 @@
 
 #include "engraving/engravingproject.h"
 #include "engraving/dom/masterscore.h"
+#include "engraving/rw/mscsaver.h"
+#include "engraving/rw/write/writecontext.h"
 
 #include "log.h"
 
@@ -43,7 +45,7 @@ MscNotationWriter::MscNotationWriter(engraving::MscIoMode mode)
 
 std::vector<INotationWriter::UnitType> MscNotationWriter::supportedUnitTypes() const
 {
-    return { UnitType::MULTI_PART };
+    return { UnitType::PER_PART };
 }
 
 bool MscNotationWriter::supportsUnitType(UnitType unitType) const
@@ -85,11 +87,22 @@ Ret MscNotationWriter::write(INotationPtr notation, io::IODevice& device, const 
         return Ret(Ret::Code::UnknownError);
     }
 
-    notation->elements()->msScore()->masterScore()->project().lock()->writeMscz(msczWriter, true);
+    write::WriteContext ctx(score);
+    ctx.setMuseScoreCompatibility(m_mode == MscIoMode::Zip);
+    bool written = false;
+    if (score->isMaster()) {
+        auto project = score->masterScore()->project().lock();
+        if (project) {
+            written = project->writeMscz(msczWriter, true, &ctx);
+        }
+    } else {
+        MscSaver saver(score->iocContext());
+        written = saver.exportPart(score, msczWriter, &ctx);
+    }
 
     msczWriter.close();
 
-    if (msczWriter.hasError()) {
+    if (!written || msczWriter.hasError()) {
         LOGE() << "MscWriter has error";
         return Ret(Ret::Code::UnknownError);
     }

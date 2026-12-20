@@ -233,6 +233,11 @@ std::vector<NoteEventList> CompatMidiRender::renderChord(const CompatMidiRendere
         }
 
         CompatMidiRender::renderChordArticulation(context, chord, ell, gateTime, (double)ontime / NoteEvent::NOTE_LENGTH, tremolo);
+        if (std::any_of(chord->articulations().begin(), chord->articulations().end(), [](const Articulation* articulation) {
+            return articulation->playArticulation() && articulation->isStaccato();
+        })) {
+            gateTime = 50;
+        }
     }
 
     // Check each note and apply gateTime
@@ -247,7 +252,7 @@ std::vector<NoteEventList> CompatMidiRender::renderChord(const CompatMidiRendere
         // If we are here then we still need to render the note.
         // Render its body if necessary and apply gateTime.
         if (el->empty() && chord->tremoloChordType() != TremoloChordType::TremoloSecondChord) {
-            el->push_back(NoteEvent(0, ontime, 1000 - trailtime,
+            el->push_back(NoteEvent(0, ontime, std::max(1, 1000 - ontime - trailtime),
                                     !note->ghost() ? NoteEvent::DEFAULT_VELOCITY_MULTIPLIER : NoteEvent::GHOST_VELOCITY_MULTIPLIER));
 
             Glissando* gl = CompatMidiRender::backGlissando(note);
@@ -297,15 +302,24 @@ void CompatMidiRender::renderArpeggio(Chord* chord, std::vector<NoteEventList>& 
         end   = -1;
         step  = -1;
     }
+    const auto tempoRatio = chord->score()->tempomap()->multipliedTempo(chord->tick().ticks()).val / Constants::DEFAULT_TEMPO.val;
+    auto offsetForStep = [&](int stepNumber) {
+        return static_cast<int>((l * stepNumber * 1000) / chord->upNote()->playTicks()
+                                * tempoRatio * chord->arpeggio()->Stretch());
+    };
+    const bool startBefore = chord->arpeggio()->startBefore();
+    const int startOffset = startBefore && notes > 0 ? offsetForStep(notes - 1) : 0;
     int j = 0;
     for (int i = start; i != end; i += step) {
         NoteEventList* events = &(ell)[i];
         events->clear();
 
-        auto tempoRatio = chord->score()->tempomap()->multipliedTempo(chord->tick().ticks()).val / Constants::DEFAULT_TEMPO.val;
-        int ot = (l * j * 1000) / chord->upNote()->playTicks()
-                 * tempoRatio * chord->arpeggio()->Stretch();
-        ot = std::clamp(ot + ontime, ot, 1000);
+        int ot = offsetForStep(j);
+        if (startBefore) {
+            ot = std::min(ot - startOffset + ontime, 1000);
+        } else {
+            ot = std::clamp(ot + ontime, ot, 1000);
+        }
 
         events->push_back(NoteEvent(0, ot, 1000 - ot));
         j++;
@@ -526,119 +540,73 @@ void CompatMidiRender::updateGateTime(const Instrument* instrument, int& gateTim
 // to effect the on/off time of the main note
 //---------------------------------------------------------
 
-void CompatMidiRender::createGraceNotesPlayEvents(const Score* score, const Fraction& tick, Chord* chord, int& ontime, int& trailtime)
+int CompatMidiRender::graceNoteTicks(const Chord* grace)
 {
-    std::vector<Chord*> gnb = chord->graceNotesBefore(true);
-    std::vector<Chord*> gna = chord->graceNotesAfter(true);
-    int nb = int(gnb.size());
-    int na = int(gna.size());
-    if (0 == nb + na) {
-        return;         // return immediately if no grace notes to deal with
-    }
-    // return immediately if the chord has a trill or articulation which effectively plays the graces notes.
-    if (CompatMidiRendererInternal::graceNotesMerged(chord)) {
+    const int ticks = grace->durationTypeTicks().ticks();
+    return grace->noteType() == NoteType::ACCIACCATURA ? std::max(1, ticks / 8) : std::max(1, ticks);
+}
+
+void CompatMidiRender::createGraceNotesPlayEvents(const Score*, const Fraction&, Chord* chord, int& ontime, int& trailtime)
+{
+    const auto& before = chord->graceNotesBefore(true);
+    const auto& after = chord->graceNotesAfter(true);
+    if ((before.empty() && after.empty()) || CompatMidiRendererInternal::graceNotesMerged(chord)) {
         return;
     }
-    // if there are graceNotesBefore and also graceNotesAfter, and the before grace notes are
-    // not ACCIACCATURA, then the total time of all of them will be 50% of the time of the main note.
-    // if the before grace notes are ACCIACCATURA then the grace notes after (if there are any).
-    // get 50% of the time of the main note.
-    // this is achieved by the two floating point weights: weighta and weightb whose total is 1.0
-    // assuring that all the grace notes get the same duration, and their total is 50%.
-    // exception is if the note is dotted or double-dotted; see below.
-    float weighta = float(na) / (nb + na);
 
-    int graceDuration = 0;
-    bool drumset = (CompatMidiRender::getDrumset(chord) != nullptr);
-    const double ticksPerSecond = score->multipliedTempo(tick).val * Constants::DIVISION;
-    const double chordTimeMS = (chord->actualTicks().ticks() / ticksPerSecond) * 1000;
-    if (drumset) {
-        int flamDuration = 15;         //ms
-        graceDuration = flamDuration / chordTimeMS * 1000;         //ratio 1/1000 from the main note length
-        ontime = graceDuration * nb;
-    } else if (nb) {
-        //
-        //  render grace notes:
-        //  simplified implementation:
-        //  - grace notes start on the beat of the main note
-        //  - duration: appoggiatura: 0.5  * duration of main note (2/3 for dotted notes, 4/7 for double-dotted)
-        //              acciacatura: min of 0.5 * duration or 65ms fixed (independent of duration or tempo)
-        //  - for appoggiaturas, the duration is divided by the number of grace notes
-        //  - the grace note duration as notated does not matter
-        //
-        Chord* graceChord = gnb[0];
-        const auto& graceNotes = graceChord->notes();
-        bool graceBend = std::any_of(graceNotes.begin(), graceNotes.end(), [](Note* note) {
-            return note->isGraceBendStart();
-        });
-
-        if (graceChord->noteType() == NoteType::ACCIACCATURA || graceBend) {
-            ontime = 0;
-            graceDuration = 0;
-            weighta = 1.0;
-        } else {
-            const double graceTimeMS = (graceChord->actualTicks().ticks() / ticksPerSecond) * 1000;
-
-            // 1000 occurs below as a unit for ontime
-            ontime = std::min(500, static_cast<int>((graceTimeMS / chordTimeMS) * 1000));
-            graceDuration = ontime / nb;
-            weighta = 1.0;
-            trailtime += ontime;
-        }
+    const int chordTicks = chord->actualTicks().ticks();
+    if (chordTicks <= 0) {
+        return;
     }
 
-    for (int i = 0, on = 0; i < nb; ++i) {
-        std::vector<NoteEventList> el;
-        Chord* gc = gnb.at(i);
-        size_t nn = gc->notes().size();
-        for (unsigned ii = 0; ii < nn; ++ii) {
-            NoteEventList nel;
-            nel.push_back(NoteEvent(0, on, graceDuration));
-            el.push_back(nel);
+    int beforeTicks = 0;
+    int afterTicks = 0;
+    for (const Chord* grace : before) {
+        if (grace->noteType() != NoteType::ACCIACCATURA) {
+            beforeTicks += graceNoteTicks(grace);
         }
-
-        if (gc->playEventType() == PlayEventType::Auto) {
-            gc->setNoteEventLists(el);
-        }
-
-        on += graceDuration;
+    }
+    for (const Chord* grace : after) {
+        afterTicks += graceNoteTicks(grace);
     }
 
-    bool graceBendAfter = std::any_of(gna.begin(), gna.end(), [](const Chord* graceChord) {
-        for (Note* note : graceChord->notes()) {
-            if (note->bendBack()) {
-                return true;
-            }
-        }
+    // Keep a positive duration for the principal note when grace notes exceed it.
+    const int totalTicks = beforeTicks + afterTicks;
+    const double scale = totalTicks >= chordTicks ? double(chordTicks - 1) / totalTicks : 1.0;
+    ontime = static_cast<int>(beforeTicks * scale * 1000 / chordTicks);
+    trailtime = static_cast<int>(afterTicks * scale * 1000 / chordTicks);
 
-        return false;
-    });
-
-    if (!graceBendAfter && na) {
-        if (chord->dots() == 1) {
-            trailtime = floor(667 * weighta);
-        } else if (chord->dots() == 2) {
-            trailtime = floor(571 * weighta);
-        } else {
-            trailtime = floor(500 * weighta);
+    auto setEvents = [](Chord* grace, int from, int to) {
+        if (grace->playEventType() != PlayEventType::Auto) {
+            return;
         }
-        int graceDuration1 = trailtime / na;
-        int on = 1000 - trailtime;
-        for (int i = 0; i < na; ++i) {
-            std::vector<NoteEventList> el;
-            Chord* gc = gna.at(i);
-            size_t nn = gc->notes().size();
-            for (size_t ii = 0; ii < nn; ++ii) {
-                NoteEventList nel;
-                nel.push_back(NoteEvent(0, on, graceDuration1));             // NoteEvent(pitch,ontime,len)
-                el.push_back(nel);
-            }
-
-            if (gc->playEventType() == PlayEventType::Auto) {
-                gc->setNoteEventLists(el);
-            }
-            on += graceDuration1;
+        std::vector<NoteEventList> events;
+        for (size_t i = 0; i < grace->notes().size(); ++i) {
+            NoteEventList list;
+            list.push_back(NoteEvent(0, from, std::max(1, to - from)));
+            events.push_back(list);
         }
+        grace->setNoteEventLists(events);
+    };
+
+    int position = 0;
+    for (Chord* grace : before) {
+        if (grace->noteType() == NoteType::ACCIACCATURA) {
+            setEvents(grace, 0, 1000);
+            continue;
+        }
+        const int from = static_cast<int>(position * scale * 1000 / chordTicks);
+        position += graceNoteTicks(grace);
+        const int to = static_cast<int>(position * scale * 1000 / chordTicks);
+        setEvents(grace, from, to);
+    }
+
+    position = 0;
+    for (Chord* grace : after) {
+        const int from = 1000 - trailtime + static_cast<int>(position * scale * 1000 / chordTicks);
+        position += graceNoteTicks(grace);
+        const int to = 1000 - trailtime + static_cast<int>(position * scale * 1000 / chordTicks);
+        setEvents(grace, from, to);
     }
 }
 
@@ -647,14 +615,24 @@ void CompatMidiRender::createGraceNotesPlayEvents(const Score* score, const Frac
 //---------------------------------------------------------
 
 void CompatMidiRender::renderGlissando(NoteEventList* events, Note* notestart, double graceOnBeatProportion,
-                                       bool tremoloBefore /* = false */)
+                                       bool /*tremoloBefore*/)
 {
-    std::vector<int> empty = {};
     std::vector<int> body;
     for (Spanner* s : notestart->spannerFor()) {
         if (s->isGlissando() && s->playSpanner() && Glissando::pitchSteps(s, body)) {
-            CompatMidiRender::renderNoteArticulation(events, notestart, true, Constants::DIVISION, empty, body, false, true, empty, 16, 0,
-                                                     graceOnBeatProportion, tremoloBefore);
+            if (!body.empty()) {
+                const int start = std::clamp(static_cast<int>(graceOnBeatProportion * 1000), 0, 999);
+                const int count = static_cast<int>(body.size());
+                events->clear();
+                for (int i = 0; i < count; ++i) {
+                    const int from = start + (1000 - start) * i / count;
+                    const int to = start + (1000 - start) * (i + 1) / count;
+                    events->push_back(NoteEvent(body[i], from, to - from));
+                    if (i > 0) {
+                        events->back().setSlide(true);
+                    }
+                }
+            }
         }
     }
 }
@@ -703,7 +681,7 @@ bool CompatMidiRender::renderNoteArticulation(NoteEventList* events, Note* note,
     BeatsPerSecond tempo = chord->score()->multipliedTempo(tick);
     int ticksPerSecond = tempo.val * Constants::DIVISION;
 
-    int minTicksPerNote = int(ticksPerSecond / fastestFreq);
+    int minTicksPerNote = std::max(Constants::DIVISION / 16, int(ticksPerSecond / fastestFreq));
     int maxTicksPerNote = (0 == slowestFreq) ? 0 : int(ticksPerSecond / slowestFreq);
 
     // for fast tempos, we have to slow down the tremblement frequency, i.e., increase the ticks per note
@@ -1063,7 +1041,10 @@ int CompatMidiRender::adjustTrailtime(int trailtime, Chord* currentChord, Chord*
     if (hasGraceBend) {
         reducedTicks = graceBendTicks(currentChord);
     } else if (!graceNotesBeforeBar.empty()) {
-        reducedTicks = std::min(graceNotesBeforeBar[0]->ticks().ticks(), currentTicks / 2);
+        for (const Chord* grace : graceNotesBeforeBar) {
+            reducedTicks += graceNoteTicks(grace);
+        }
+        reducedTicks = std::min(reducedTicks, currentTicks / 2);
     } else {
         bool anySlidesIn = std::any_of(notes.begin(), notes.end(), [](const Note* note) {
             return note->slideToType() == Note::SlideType::DownToNote

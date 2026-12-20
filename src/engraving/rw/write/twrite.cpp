@@ -689,6 +689,9 @@ void TWrite::writeProperties(const Arpeggio* item, XmlWriter& xml, WriteContext&
     }
     writeProperty(item, xml, Pid::PLAY);
     writeProperty(item, xml, Pid::TIME_STRETCH);
+    if (!ctx.museScoreCompatibility()) {
+        writeProperty(item, xml, Pid::ARPEGGIO_START_BEFORE);
+    }
 }
 
 void TWrite::write(const Articulation* item, XmlWriter& xml, WriteContext& ctx)
@@ -2177,7 +2180,9 @@ void TWrite::write(const KeySig* item, XmlWriter& xml, WriteContext& ctx)
         xml.tag("mode", TConv::toXml(item->mode()));
     }
 
-    writeProperty(item, xml, Pid::KEYSIG_ACCIDENTAL_SPACING);
+    if (!ctx.museScoreCompatibility()) {
+        writeProperty(item, xml, Pid::KEYSIG_ACCIDENTAL_SPACING);
+    }
     writeProperty(item, xml, Pid::SHOW_COURTESY);
     writeProperty(item, xml, Pid::IS_COURTESY);
 
@@ -2448,13 +2453,15 @@ void TWrite::write(const Ottava* item, XmlWriter& xml, WriteContext& ctx)
     writeProperty(item, xml, Pid::OTTAVA_TYPE);
     writeProperty(item, xml, Pid::PLACEMENT);
     writeProperty(item, xml, Pid::NUMBERS_ONLY);
-    const OttavaAdvancedState advancedState = item->advancedState();
-    xml.tag("advancedOttava", advancedState.enabled);
-    xml.tag("ottavaAnchorPositionsTimeBased", item->advancedAnchorPositionsAreTimeBased());
-    xml.tagPoint("ottavaStartAnchor", advancedState.startOffset);
-    xml.tagPoint("ottavaEndAnchor", advancedState.endOffset);
-    for (const PointF& anchor : advancedState.anchors) {
-        xml.tagPoint("ottavaAnchor", anchor);
+    if (!ctx.museScoreCompatibility()) {
+        const OttavaAdvancedState advancedState = item->advancedState();
+        xml.tag("advancedOttava", advancedState.enabled);
+        xml.tag("ottavaAnchorPositionsTimeBased", item->advancedAnchorPositionsAreTimeBased());
+        xml.tagPoint("ottavaStartAnchor", advancedState.startOffset);
+        xml.tagPoint("ottavaEndAnchor", advancedState.endOffset);
+        for (const PointF& anchor : advancedState.anchors) {
+            xml.tagPoint("ottavaAnchor", anchor);
+        }
     }
 //      for (const StyledProperty& spp : *styledProperties())
 //            writeProperty(xml, spp.pid);
@@ -2708,7 +2715,7 @@ void TWrite::writeProperties(const SlurTie* item, XmlWriter& xml, WriteContext& 
     }
     writeProperty(item, xml, Pid::SLUR_DIRECTION);
     writeProperty(item, xml, Pid::SLUR_STYLE_TYPE);
-    if (item->isSlur()) {
+    if (item->isSlur() && !ctx.museScoreCompatibility()) {
         writeProperty(item, xml, Pid::SLUR_ADVANCED_ENABLED);
     }
 }
@@ -2734,7 +2741,7 @@ void TWrite::writeSlur(const SlurTieSegment* seg, XmlWriter& xml, WriteContext& 
     if (!seg->ups(Grip::END).off.isNull()) {
         xml.tagPoint("o4", seg->ups(Grip::END).off / _spatium);
     }
-    if (seg->isSlurSegment()) {
+    if (seg->isSlurSegment() && !ctx.museScoreCompatibility()) {
         const SlurSegment* slurSegment = toSlurSegment(seg);
         const SlurSegment::AdvancedAnchorState anchorState = slurSegment->advancedAnchorState();
         if (!RealIsEqual(slurSegment->advancedAnchorAngle(-1), 0.0)) {

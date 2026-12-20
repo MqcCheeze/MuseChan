@@ -715,6 +715,10 @@ std::pair<std::vector<RepeatListElementList>::const_iterator, RepeatListElementL
     std::vector<RepeatListElementList>::const_iterator foundSectionIt;
     RepeatListElementList::const_iterator foundRepeatListElementIt;
 
+    if (label.empty()) {
+        return { m_rlElements.cend(), referenceSectionIt->cend() };
+    }
+
     // Start in the current section
     foundSectionIt = referenceSectionIt;
     // Handle special label casing first
@@ -876,6 +880,7 @@ void RepeatList::unwind()
         = std::make_pair(m_rlElements.cend(), m_rlElements[0].cend());
     Jump const* activeJump = nullptr;
     bool forceFinalRepeat = false;   // Used during jump processing
+    bool finishedAtJumpTarget = false;
     RepeatListElementList::const_iterator repeatListElementIt;
 
     for (std::vector<RepeatListElementList>::const_iterator sectionIt = m_rlElements.cbegin(); sectionIt != m_rlElements.cend();
@@ -1021,6 +1026,37 @@ void RepeatList::unwind()
                         playUntil = findMarker(jumpOccurrence.first->playUntil(), sectionIt, repeatListElementIt);
                         continueAt = findMarker(jumpOccurrence.first->continueAt(), sectionIt, repeatListElementIt);
 
+                        // Plain D.C. and D.S. can also be followed by a Fine or
+                        // To Coda in the passage being replayed.
+                        if ((jumpOccurrence.first->jumpType() == JumpType::DC
+                             || jumpOccurrence.first->jumpType() == JumpType::DS)
+                            && jumpTo.first == sectionIt && jumpTo.second < repeatListElementIt) {
+                            auto fine = repeatListElementIt;
+                            bool foundCoda = false;
+                            for (auto it = jumpTo.second; it != repeatListElementIt; ++it) {
+                                if ((*it)->repeatListElementType != RepeatListElementType::MARKER) {
+                                    continue;
+                                }
+                                const MarkerType type = toMarker((*it)->element)->markerType();
+                                if (type == MarkerType::FINE && toMarker((*it)->element)->label() == "fine") {
+                                    fine = it;
+                                }
+                                if (type == MarkerType::TOCODA || type == MarkerType::TOCODASYM) {
+                                    auto coda = findMarker(String(u"codab"), sectionIt, repeatListElementIt);
+                                    if (coda.first == sectionIt && coda.second > repeatListElementIt) {
+                                        playUntil = { sectionIt, it };
+                                        continueAt = coda;
+                                        foundCoda = true;
+                                        break;
+                                    }
+                                }
+                            }
+                            if (!foundCoda && fine != repeatListElementIt) {
+                                playUntil = { sectionIt, fine };
+                                continueAt.first = m_rlElements.cend();
+                            }
+                        }
+
                         // Execute
                         if (jumpTo.first != m_rlElements.cend()) {
                             if (rs && !rs->isEmpty()) {
@@ -1115,9 +1151,20 @@ void RepeatList::unwind()
                     forceFinalRepeat = false;
 
                     if (continueAt.first != m_rlElements.cend()) {
-                        performJump(continueAt.first, continueAt.second, true, &playbackCount, &activeVolta, &startRepeatReference);
+                        const bool playRepeats = !activeJump || activeJump->playRepeats();
+                        performJump(continueAt.first, continueAt.second, playRepeats, &playbackCount, &activeVolta,
+                                    &startRepeatReference);
                         sectionIt = continueAt.first;
                         repeatListElementIt = continueAt.second;
+                        forceFinalRepeat = !playRepeats;
+                        for (auto it = repeatListElementIt + 1; it != sectionIt->cend(); ++it) {
+                            if ((*it)->repeatListElementType == RepeatListElementType::REPEAT_END) {
+                                (*it)->addToRepeatCount(-(*it)->getRepeatCount());
+                                if (!playRepeats) {
+                                    (*it)->addToRepeatCount((*it)->measure->repeatCount());
+                                }
+                            }
+                        }
                         if (startRepeatReference->measure != (*(continueAt.second))->measure) {
                             // Use the continueAt target as repeat reference if it wasn't this measure already
                             // Check for measure is required as REPEAT_START is processed before a marker
@@ -1131,6 +1178,7 @@ void RepeatList::unwind()
 
                         continueAt.first = m_rlElements.cend();                   // Clear this reference - processed
                     } else { // Nowhere to go to, break out of this section loop and onto the next section
+                        finishedAtJumpTarget = true;
                         repeatListElementIt = sectionIt->cend();
                         continue;
                     }
@@ -1141,6 +1189,9 @@ void RepeatList::unwind()
         }
 
         // Reached the end of this section
+        if (finishedAtJumpTarget) {
+            break;
+        }
         if (!this->empty()) {
             // Inform the last RepeatSegment that the Section Break pause property should be honored now
             rs = this->back();

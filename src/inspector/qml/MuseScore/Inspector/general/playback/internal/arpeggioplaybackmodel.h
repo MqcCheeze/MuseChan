@@ -33,10 +33,12 @@ class ArpeggioPlaybackModel : public AbstractInspectorModel
     QML_UNCREATABLE("Not creatable from QML")
 
     Q_PROPERTY(mu::inspector::PropertyItem * stretch READ stretch CONSTANT)
+    Q_PROPERTY(mu::inspector::PropertyItem * startBefore READ startBefore CONSTANT)
 public:
     explicit ArpeggioPlaybackModel(QObject* parent, const muse::modularity::ContextPtr& iocCtx, IElementRepositoryService* repository);
 
     PropertyItem* stretch() const;
+    PropertyItem* startBefore() const;
 
 protected:
     void createProperties() override;
@@ -46,5 +48,6 @@ protected:
 
 private:
     PropertyItem* m_stretch = nullptr;
+    PropertyItem* m_startBefore = nullptr;
 };
 }

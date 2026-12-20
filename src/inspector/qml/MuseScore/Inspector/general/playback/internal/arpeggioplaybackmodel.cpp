@@ -40,6 +40,7 @@ ArpeggioPlaybackModel::ArpeggioPlaybackModel(QObject* parent, const muse::modula
 void ArpeggioPlaybackModel::createProperties()
 {
     m_stretch = buildPropertyItem(mu::engraving::Pid::TIME_STRETCH);
+    m_startBefore = buildPropertyItem(mu::engraving::Pid::ARPEGGIO_START_BEFORE);
 }
 
 void ArpeggioPlaybackModel::requestElements()
@@ -50,14 +51,21 @@ void ArpeggioPlaybackModel::requestElements()
 void ArpeggioPlaybackModel::loadProperties()
 {
     loadPropertyItem(m_stretch, formatDoubleFunc);
+    loadPropertyItem(m_startBefore);
 }
 
 void ArpeggioPlaybackModel::resetProperties()
 {
     m_stretch->resetToDefault();
+    m_startBefore->resetToDefault();
 }
 
 PropertyItem* ArpeggioPlaybackModel::stretch() const
 {
     return m_stretch;
+}
+
+PropertyItem* ArpeggioPlaybackModel::startBefore() const
+{
+    return m_startBefore;
 }

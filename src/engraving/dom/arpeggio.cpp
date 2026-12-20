@@ -465,6 +465,8 @@ engraving::PropertyValue Arpeggio::getProperty(Pid propertyId) const
         return userLen2();
     case Pid::PLAY:
         return m_playArpeggio;
+    case Pid::ARPEGGIO_START_BEFORE:
+        return startBefore();
     case Pid::ARPEGGIO_SPAN:
         return m_span;
     default:
@@ -495,6 +497,9 @@ bool Arpeggio::setProperty(Pid propertyId, const engraving::PropertyValue& val)
     case Pid::PLAY:
         setPlayArpeggio(val.toBool());
         break;
+    case Pid::ARPEGGIO_START_BEFORE:
+        setStartBefore(val.toBool());
+        break;
     case Pid::ARPEGGIO_SPAN:
         setSpan(val.toInt());
         break;
@@ -523,6 +528,8 @@ engraving::PropertyValue Arpeggio::propertyDefault(Pid propertyId) const
         return 1.0;
     case Pid::PLAY:
         return true;
+    case Pid::ARPEGGIO_START_BEFORE:
+        return false;
     case Pid::ARPEGGIO_SPAN:
         return 1;
     default:

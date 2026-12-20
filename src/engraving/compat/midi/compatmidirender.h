@@ -52,6 +52,7 @@ public:
                                  const CompatMidiRendererInternal::Context& context = CompatMidiRendererInternal::Context());
 
     static int tick(const CompatMidiRendererInternal::Context& ctx, int tick);
+    static int graceNoteTicks(const Chord* grace);
 private:
     static void createPlayEvents(const Score* score, const CompatMidiRendererInternal::Context& context, Chord* chord,
                                  Chord* prevChord = nullptr, Chord* nextChord = nullptr);

@@ -23,6 +23,8 @@
 #ifndef MU_ENGRAVING_JUMP_H
 #define MU_ENGRAVING_JUMP_H
 
+#include <optional>
+
 #include "textbase.h"
 
 #include "../types/types.h"
@@ -65,7 +67,7 @@ public:
     void setJumpTo(const String& s) { m_jumpTo = s; }
     void setPlayUntil(const String& s) { m_playUntil = s; }
     void setContinueAt(const String& s) { m_continueAt = s; }
-    bool playRepeats() const { return m_playRepeats; }
+    bool playRepeats() const { return m_playRepeats.value_or(defaultPlayRepeats()); }
     void setPlayRepeats(bool val) { m_playRepeats = val; }
 
     PropertyValue getProperty(Pid propertyId) const override;
@@ -82,7 +84,8 @@ private:
     String m_jumpTo;
     String m_playUntil;
     String m_continueAt;
-    bool m_playRepeats = false;
+    bool defaultPlayRepeats() const;
+    std::optional<bool> m_playRepeats;
 };
 
 struct JumpTypeTableItem {

@@ -563,7 +563,7 @@ std::vector<std::pair<Fraction, Fraction> > VelocityMap::changesInRange(Fraction
         if (event.m_type == VelocityEventType::HAIRPIN) {
             Fraction eventEtick = iter->first + event.m_length;
             if (eventEtick > stick) {
-                tempChanges.push_back(std::make_pair(stick, eventEtick));
+                tempChanges.push_back(std::make_pair(stick, std::min(eventEtick, etick)));
             }
         }
     }

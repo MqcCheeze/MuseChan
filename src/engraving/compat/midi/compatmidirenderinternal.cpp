@@ -89,6 +89,7 @@ struct CollectNoteParams {
     int tickOffset = 0;
     int graceOffsetOn = 0;
     int graceOffsetOff = 0;
+    int graceDuration = -1;
     int endLetRingTick = 0;
     int previousChordTicks = -1;
     bool letRingNote = false;
@@ -708,7 +709,7 @@ static void renderSnd(EventsHolder& events, const Chord* chord, int noteChannel,
         // NOTE:JT if we ever want to use poly aftertouch instead of CC, this is where we want to
         // be using it. Instead of ME_CONTROLLER, use ME_POLYAFTER (but duplicate for each note in chord)
         NPlayEvent event = NPlayEvent(ME_CONTROLLER, noteChannel, context.sndController, std::clamp(point->second, 0, 127));
-        event.setOriginatingStaff(chord->staffIdx());
+        event.setOriginatingStaff(chord->vStaffIdx());
         events[noteChannel].insert(std::make_pair(point->first + tickOffset, event));
     }
 }
@@ -726,6 +727,10 @@ int graceBendDuration(const Chord* chord)
 static int calculateTieLength(const Note* note)
 {
     int tieLen = 0;
+    const auto& articulations = note->chord()->articulations();
+    const bool staccato = std::any_of(articulations.begin(), articulations.end(), [](const Articulation* articulation) {
+        return articulation->playArticulation() && articulation->isStaccato();
+    });
 
     const Note* n = note;
     while (n) {
@@ -748,7 +753,8 @@ static int calculateTieLength(const Note* note)
         const NoteEventList& nel = n->playEvents();
 
         if (!nel.empty() && (!n->chord()->isGrace())) {
-            tieLen += nel[0].len() * n->chord()->actualTicks().ticks() / NoteEvent::NOTE_LENGTH;
+            tieLen += staccato ? n->chord()->actualTicks().ticks() / 2
+                               : nel[0].len() * n->chord()->actualTicks().ticks() / NoteEvent::NOTE_LENGTH;
         }
     }
 
@@ -759,7 +765,7 @@ static int calculateTieLength(const Note* note)
 //   collectNote
 //---------------------------------------------------------
 
-static void collectNote(EventsHolder& events, const Note* note, const CollectNoteParams& noteParams, Staff* staff,
+static void collectNote(EventsHolder& events, const Note* note, const CollectNoteParams& noteParams, Staff*,
                         PitchWheelRenderer& pitchWheelRenderer, const CompatMidiRendererInternal::Context& context)
 {
     if (!note->play() || note->hidden()) {      // do not play overlapping notes
@@ -830,6 +836,12 @@ static void collectNote(EventsHolder& events, const Note* note, const CollectNot
         int p = std::clamp(note->ppitch() + e.pitch() + note->harmonicPitchOffset(), 0, 127);
         int on = tick1 + (ticks * e.ontime()) / 1000;
         int off = on + (ticks * e.len()) / 1000 - 1;
+        if (noteParams.graceDuration >= 0) {
+            on = tick1 - noteParams.graceOffsetOn;
+            off = on + noteParams.graceDuration - 1;
+        }
+        const double stretch = note->chord()->isGrace() ? 1.0 : chord->playbackTimeStretch();
+        off = on + static_cast<int>((off - on + 1) * stretch) - 1;
 
         if (note->deadNote()) {
             const double ticksPerSecond = chord->score()->multipliedTempo(chord->tick()).val * Constants::DIVISION;
@@ -861,8 +873,8 @@ static void collectNote(EventsHolder& events, const Note* note, const CollectNot
             int eventChannel = noteChannel;
             playParams.pitch = p;
             playParams.velo = std::clamp(velo, 1, 127);
-            playParams.onTime = std::max(0, on - noteParams.graceOffsetOn);
-            playParams.offTime = std::max(0, off - noteParams.graceOffsetOff);
+            playParams.onTime = std::max(0, on - (noteParams.graceDuration >= 0 ? 0 : noteParams.graceOffsetOn));
+            playParams.offTime = std::max(0, off - (noteParams.graceDuration >= 0 ? 0 : noteParams.graceOffsetOff));
 
             if (eventEffect == MidiInstrumentEffect::NONE) {
                 eventEffect = midiEffectFromEvent(e);
@@ -876,7 +888,7 @@ static void collectNote(EventsHolder& events, const Note* note, const CollectNot
                 playParams.offset = ticks * e.offset() / 1000;
             }
 
-            playParams.staffIdx = static_cast<int>(staff->idx());
+            playParams.staffIdx = static_cast<int>(chord->vStaffIdx());
             playParams.callAllSoundOff = noteParams.callAllSoundOff;
             playNote(events, note, playParams, pitchWheelRenderer);
 
@@ -1048,76 +1060,59 @@ static void renderHarmony(EventsHolder& events, Measure const* m, Harmony* h, in
 }
 
 void CompatMidiRendererInternal::collectGraceBeforeChordEvents(Chord* chord, Chord* prevChord, EventsHolder& events, double veloMultiplier,
-                                                               Staff* st,
-                                                               int tickOffset,
+                                                               Staff* st, int tickOffset,
                                                                PitchWheelRenderer& pitchWheelRenderer, MidiInstrumentEffect effect)
 {
-    // calculate offset for grace notes here
-    const auto& grChords = chord->graceNotesBefore();
-    std::vector<Chord*> graceNotesBeforeBar;
-    std::copy_if(grChords.begin(), grChords.end(), std::back_inserter(graceNotesBeforeBar), [](Chord* ch) {
-        return ch->noteType() == NoteType::ACCIACCATURA;
-    });
-
-    int graceTickSum = 0;
-    int graceTickOffset = 0;
-
-    size_t acciacaturaGraceSize = graceNotesBeforeBar.size();
-    if (acciacaturaGraceSize > 0) {
-        graceTickSum = graceNotesBeforeBar[0]->ticks().ticks();
-        if (prevChord) {
-            graceTickSum = std::min(prevChord->ticks().ticks() / 2, graceTickSum);
-        }
-
-        graceTickOffset = graceTickSum / static_cast<int>(acciacaturaGraceSize);
-    } else {
-        bool hasGraceBend = std::any_of(grChords.begin(), grChords.end(), [](Chord* ch) {
-            return std::any_of(ch->notes().begin(), ch->notes().end(), [](Note* n) {
-                return n->isGraceBendStart();
-            });
-        });
-
-        if (hasGraceBend) {
-            graceTickSum = graceBendDuration(prevChord);
-        }
+    if (graceNotesMerged(chord)) {
+        return;
     }
 
-    if (!graceNotesMerged(chord)) {
-        int currentBeaforeBeatNote = 0;
-        for (Chord* c : grChords) {
-            for (const Note* note : c->notes()) {
-                GuitarBend* bendFor = note->bendFor();
-                if (bendFor && bendFor->bendType() == GuitarBendType::PRE_BEND) {
-                    continue;
+    const auto& graceChords = chord->graceNotesBefore();
+    int acciTicks = 0;
+    for (const Chord* grace : graceChords) {
+        if (grace->noteType() == NoteType::ACCIACCATURA) {
+            acciTicks += CompatMidiRender::graceNoteTicks(grace);
+        }
+    }
+    const int availableTicks = prevChord ? std::min(acciTicks, prevChord->actualTicks().ticks() / 2) : acciTicks;
+    int usedTicks = 0;
+    for (Chord* grace : graceChords) {
+        int nextUsedTicks = usedTicks;
+        if (grace->noteType() == NoteType::ACCIACCATURA && acciTicks > 0) {
+            int precedingTicks = 0;
+            for (const Chord* previous : graceChords) {
+                if (previous == grace) {
+                    break;
                 }
-
-                CollectNoteParams params;
-                params.effect = effect;
-                params.velocityMultiplier = veloMultiplier;
-                params.tickOffset = tickOffset;
-
-                bool isGraceBend = (note->bendFor() && note->bendFor()->bendType() == GuitarBendType::GRACE_NOTE_BEND);
-                if (prevChord) {
-                    params.previousChordTicks = prevChord->actualTicks().ticks();
-                }
-
-                if (note->noteType() == NoteType::ACCIACCATURA) {
-                    params.graceOffsetOn = graceTickSum - graceTickOffset * currentBeaforeBeatNote;
-                    params.graceOffsetOff = graceTickSum - graceTickOffset * (currentBeaforeBeatNote + 1);
-
-                    collectNote(events, note, params, st, pitchWheelRenderer, m_context);
-                } else if (isGraceBend) {
-                    params.graceOffsetOn = graceTickSum;
-                    params.graceOffsetOff = 0;
-
-                    collectNote(events, note, params, st, pitchWheelRenderer, m_context);
-                } else {
-                    collectNote(events, note, params, st, pitchWheelRenderer, m_context);
+                if (previous->noteType() == NoteType::ACCIACCATURA) {
+                    precedingTicks += CompatMidiRender::graceNoteTicks(previous);
                 }
             }
-
-            currentBeaforeBeatNote++;
+            nextUsedTicks = (precedingTicks + CompatMidiRender::graceNoteTicks(grace)) * availableTicks / acciTicks;
         }
+        for (const Note* note : grace->notes()) {
+            GuitarBend* bendFor = note->bendFor();
+            if (bendFor && bendFor->bendType() == GuitarBendType::PRE_BEND) {
+                continue;
+            }
+
+            CollectNoteParams params;
+            params.effect = effect;
+            params.velocityMultiplier = veloMultiplier;
+            params.tickOffset = tickOffset;
+            if (prevChord) {
+                params.previousChordTicks = prevChord->actualTicks().ticks();
+            }
+
+            if (grace->noteType() == NoteType::ACCIACCATURA) {
+                params.graceOffsetOn = availableTicks - usedTicks;
+                params.graceDuration = std::max(1, nextUsedTicks - usedTicks);
+            } else if (note->isGraceBendStart()) {
+                params.graceOffsetOn = graceBendDuration(prevChord);
+            }
+            collectNote(events, note, params, st, pitchWheelRenderer, m_context);
+        }
+        usedTicks = nextUsedTicks;
     }
 }
 
@@ -1466,31 +1461,28 @@ void CompatMidiRendererInternal::doRenderSpanners(EventsHolder& events, Spanner*
     int staffIdx = static_cast<int>(s->staffIdx());
 
     if (s->isPedal()) {
-        PedalEvent lastEvent;
-
-        if (!pedalEventList.empty()) {
-            lastEvent = pedalEventList.back();
-        } else {
-            lastEvent = { 0, true, staffIdx };
-        }
-
-        int st = s->tick().ticks();
-
-        if (!lastEvent.on && lastEvent.tick >= (st + 2)) {
-            pedalEventList.emplace(pedalEventList.cend() - 1,
-                                   st + (2 - MScore::pedalEventsMinTicks), false, staffIdx);
-        }
-        int a = st + 2;
-        pedalEventList.emplace_back(a, true, staffIdx);
-
-        int t = s->tick2().ticks() + (2 - MScore::pedalEventsMinTicks);
-        if (!score->repeatList().empty()) {
-            const RepeatSegment& lastRepeat = *score->repeatList().back();
-            if (t > lastRepeat.utick + lastRepeat.len()) {
-                t = lastRepeat.utick + lastRepeat.len();
+        // Intersect the pedal with each played section, including repeated sections.
+        std::vector<std::pair<int, int>> intervals;
+        for (const RepeatSegment* repeat : score->repeatList()) {
+            const int from = std::max(s->tick().ticks(), repeat->tick);
+            const int to = std::min(s->tick2().ticks(), repeat->endTick());
+            if (from >= to) {
+                continue;
+            }
+            const int offset = repeat->utick - repeat->tick;
+            const std::pair<int, int> interval { from + offset, to + offset };
+            if (!intervals.empty() && intervals.back().second == interval.first) {
+                intervals.back().second = interval.second;
+            } else {
+                intervals.push_back(interval);
             }
         }
-        pedalEventList.emplace_back(t, false, staffIdx);
+        for (const auto& [from, to] : intervals) {
+            const int on = std::min(from + 2, to - 1);
+            const int off = std::max(on + 1, to + 2 - MScore::pedalEventsMinTicks);
+            pedalEventList.emplace_back(on, true, staffIdx);
+            pedalEventList.emplace_back(off, false, staffIdx);
+        }
     } else if (s->isVibrato()) {
         int stick = s->tick().ticks();
         int etick = s->tick2().ticks();

@@ -73,8 +73,8 @@ public:
     int defaultStyleVersion() const;
 
     bool read(muse::io::IODevice* device, bool ign = false);
-    bool write(muse::io::IODevice* device);
-    void save(XmlWriter& xml, bool optimize);
+    bool write(muse::io::IODevice* device, bool museScoreCompatibility = false);
+    void save(XmlWriter& xml, bool optimize, bool museScoreCompatibility = false);
     static bool isValid(muse::io::IODevice* device);
 
     void precomputeValues();
