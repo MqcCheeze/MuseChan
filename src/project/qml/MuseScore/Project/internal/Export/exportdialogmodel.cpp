@@ -66,9 +66,6 @@ ExportDialogModel::ExportDialogModel(QObject* parent)
     };
 
     m_exportTypeList = {
-        ExportType::makeWithSuffixes({ "mscz" },
-                                     muse::qtrc("project/export", "MuseScore compatible (.mscz)"),
-                                     muse::qtrc("project/export", "MuseScore files")),
         ExportType::makeWithSuffixes({ "pdf" },
                                      muse::qtrc("project/export", "PDF file"),
                                      muse::qtrc("project/export", "PDF files"),
@@ -111,6 +108,9 @@ ExportDialogModel::ExportDialogModel(QObject* parent)
                                      muse::qtrc("project/export", "MIDI file"),
                                      muse::qtrc("project/export", "MIDI files"),
                                      "MidiSettingsPage.qml"),
+        ExportType::makeWithSuffixes({ "mscz" },
+                                     muse::qtrc("project/export", "MuseScore compatible (.mscz)"),
+                                     muse::qtrc("project/export", "MuseScore files")),
         ExportType::makeWithSubtypes(musicXmlTypes,
                                      muse::qtrc("project/export", "MusicXML")),
         ExportType::makeWithSuffixes({ "brf" },
