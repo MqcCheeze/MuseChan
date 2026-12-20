@@ -1,5 +1,0 @@
-Add a new export option that exports the score to a .mscz file. This is just in case the user wants to open it in normal MuseScore. 
-Exporting to this will change all advanced slurs to normal slurs
-Advanced 8va lines will now be changed to simple ones that don't have diagonal anchors
-Accidental spacing style/property will be removed
-All arpeggios should return and start on the beat like stock musescore

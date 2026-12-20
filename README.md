@@ -1,11 +1,4 @@
-# ![MuseScore Studio](share/icons/musescore_logo_full.png)
-
-Music notation and composition software
-
-[![License: GPL v3](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0.en.html)
-[![Coverage](https://s3.us-east-1.amazonaws.com/extensions.musescore.org/test/code_coverage/coverage_badge.svg?)](https://github.com/musescore/MuseScore/actions/workflows/check_unit_tests.yml)
-
-MuseScore Studio is an open source and free music notation software. For support, contribution, and bug reports visit MuseScore.org. Fork and make pull requests!
+# MuseChan (a MuseScore fork with long awaited fixes and nice features for people who want to make nice sheets)
 
 ## MuseChan changes
 
@@ -30,6 +23,17 @@ MuseScore Studio is an open source and free music notation software. For support
 All files are now saved as .msczchan files. If you would like others who don't use this fork to be able to open your scores, you can export as an .mscz file (the MuseScore format). Note: All custom styling in this fork will be discarded and removed
 
 
+
+
+# MuseScore readme
+# ![MuseScore Studio](share/icons/musescore_logo_full.png)
+
+Music notation and composition software
+
+[![License: GPL v3](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0.en.html)
+[![Coverage](https://s3.us-east-1.amazonaws.com/extensions.musescore.org/test/code_coverage/coverage_badge.svg?)](https://github.com/musescore/MuseScore/actions/workflows/check_unit_tests.yml)
+
+MuseScore Studio is an open source and free music notation software. For support, contribution, and bug reports visit MuseScore.org. Fork and make pull requests!
 
 ## Features
 
