@@ -28,6 +28,7 @@
 #include <QRectF>
 #include <QPainter>
 #include <QClipboard>
+#include <QDataStream>
 #include <QApplication>
 #include <QKeyEvent>
 #include <QMimeData>
@@ -83,6 +84,8 @@
 #include "engraving/dom/slur.h"
 #include "engraving/dom/soundflag.h"
 #include "engraving/dom/staff.h"
+#include "engraving/dom/segment.h"
+#include "engraving/dom/timesig.h"
 #include "engraving/dom/stafflines.h"
 #include "engraving/dom/stafftype.h"
 #include "engraving/dom/stafftypechange.h"
@@ -281,6 +284,7 @@ void NotationInteraction::onScoreInited()
         return;
     }
 
+    score()->selectionFilter() = configuration()->defaultSelectionFilter();
     m_scoreCallbacks.setScore(score());
 
     score()->elementDestroyed().onReceive(this, [this](mu::engraving::EngravingItem* element) {
@@ -5211,6 +5215,58 @@ void NotationInteraction::addBoxes(BoxType boxType, int count, int beforeBoxInde
     notifyAboutSelectionChangedIfNeed();
 }
 
+static QString filteredPasteFormat(const std::string& filter)
+{
+    const QByteArray key = QByteArray::fromStdString(filter).toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
+    return "application/x-musescore-filtered-paste-" + QString::fromLatin1(key);
+}
+
+static constexpr const char* METER_MAP_FORMAT = "application/x-musescore-paste-meter-map";
+static constexpr const char* METER_ACTIVE_FORMAT = "application/x-musescore-paste-meter-active";
+static constexpr qint32 METER_MAP_VERSION = 0x4d4d3034;
+
+struct PasteStaffMeter {
+    Fraction signature;
+    Fraction stretch;
+    TimeSigType type = TimeSigType::NORMAL;
+};
+
+static PasteStaffMeter staffMeterAt(Score* score, staff_idx_t staff, Measure* measure)
+{
+    const TimeSig* sig = score->staff(staff)->timeSig(measure->tick());
+    return sig ? PasteStaffMeter { sig->sig(), sig->stretch(), sig->timeSigType() }
+               : PasteStaffMeter { measure->timesig(), Fraction(1, 1), TimeSigType::NORMAL };
+}
+
+static QByteArray copyMeasureMeters(Score* score)
+{
+    const Selection& selection = score->selection();
+    if (!selection.isRange()) {
+        return {};
+    }
+    const Fraction start = selection.tickStart();
+    const Fraction end = selection.tickEnd();
+    Measure* first = score->tick2measure(start);
+    Measure* last = score->tick2measure(end - Fraction::eps());
+    if (!first || !last || first->tick() != start || last->endTick() != end) {
+        return {};
+    }
+    QByteArray bytes;
+    QDataStream out(&bytes, QIODevice::WriteOnly);
+    const qint32 staffCount = static_cast<qint32>(selection.staffEnd() - selection.staffStart());
+    out << METER_MAP_VERSION << staffCount;
+    for (Measure* m = first; m && m->tick() < end; m = m->nextMeasure()) {
+        out << qint32(m->timesig().numerator()) << qint32(m->timesig().denominator())
+            << qint32(m->ticks().numerator()) << qint32(m->ticks().denominator()) << m->irregular();
+        for (staff_idx_t i = selection.staffStart(); i < selection.staffEnd(); ++i) {
+            const PasteStaffMeter meter = staffMeterAt(score, i, m);
+            out << qint32(meter.signature.numerator()) << qint32(meter.signature.denominator())
+                << qint32(meter.stretch.numerator()) << qint32(meter.stretch.denominator()) << qint32(meter.type);
+        }
+    }
+    return bytes;
+}
+
 void NotationInteraction::copySelection()
 {
     if (!selection()->canCopy()) {
@@ -5231,6 +5287,31 @@ void NotationInteraction::copySelection()
         QMimeData* mimeData = selection()->qMimeData();
         if (!mimeData) {
             return;
+        }
+        if (score()->selection().isRange() && mimeData->hasFormat(mimeStaffListFormat)) {
+            SelectionFilter& filter = score()->selectionFilter();
+            const SelectionFilter original = filter;
+            DEFER { filter = original; };
+            mimeData->setData(METER_MAP_FORMAT, copyMeasureMeters(score()));
+            if (original.isFiltered(ElementsSelectionFilterTypes::TIME_SIGNATURE)) {
+                mimeData->setData(METER_ACTIVE_FORMAT, QByteArray("1"));
+            }
+            auto saveFilteredCopy = [&](const std::string& name, const SelectionFilter& copyFilter) {
+                filter = copyFilter;
+                mimeData->setData(filteredPasteFormat(name), score()->selection().mimeData().toQByteArray());
+            };
+            SelectionFilter current = original;
+            current.setFiltered(ElementsSelectionFilterTypes::TIME_SIGNATURE, true);
+            saveFilteredCopy("current", current);
+            SelectionFilter all;
+            all.setFiltered(VoicesSelectionFilterTypes::ALL, true);
+            all.setFiltered(NotesInChordSelectionFilterTypes::ALL, true);
+            all.setFiltered(ElementsSelectionFilterTypes::ALL, true);
+            all.setIncludeSingleNotes(true);
+            saveFilteredCopy("all", all);
+            for (const SelectionFilterPreset& preset : configuration()->selectionFilterPresets()) {
+                saveFilteredCopy("preset:" + preset.name, preset.filter);
+            }
         }
         QApplication::clipboard()->setMimeData(mimeData);
     }
@@ -5346,6 +5427,206 @@ void NotationInteraction::copyLyrics()
     QApplication::clipboard()->setText(text);
 }
 
+// Insert complete measures before a whole-measure destination selection.
+// Partial measures require a separate rebar operation.
+static bool pasteWholeMeasuresWithMeters(Score* score, const QByteArray& staffData, const QByteArray& meterData)
+{
+    const Selection& selection = score->selection();
+    if (!score->isMaster() || (!selection.isRange() && !selection.isSingle()) || meterData.isEmpty()) {
+        return false;
+    }
+    Measure* before = score->tick2measure(selection.tickStart());
+    if (!before || before->tick() != selection.tickStart()
+        || (selection.isRange() && selection.tickEnd() < before->endTick())) {
+        return false;
+    }
+    ChordRest* selectedChordRest = selection.firstChordRest();
+    const staff_idx_t staff = selection.isSingle() && selectedChordRest ? selectedChordRest->staffIdx() : selection.staffStart();
+    struct MeasureMeter {
+        Fraction nominal;
+        Fraction duration;
+        bool irregular;
+        std::vector<PasteStaffMeter> staves;
+    };
+    std::vector<MeasureMeter> meters;
+    QDataStream in(meterData);
+    qint32 version = 0;
+    qint32 staffCount = 0;
+    in >> version >> staffCount;
+    if (version != METER_MAP_VERSION || staffCount <= 0 || staffCount > 1024
+        || staff + staffCount > score->nstaves()) {
+        return false;
+    }
+    while (!in.atEnd() && meters.size() < 10000) {
+        qint32 numerator = 0;
+        qint32 denominator = 0;
+        qint32 durationNumerator = 0;
+        qint32 durationDenominator = 0;
+        bool irregular = false;
+        in >> numerator >> denominator >> durationNumerator >> durationDenominator >> irregular;
+        if (in.status() != QDataStream::Ok || numerator <= 0 || numerator > 1024 || denominator <= 0 || denominator > 1024
+            || durationNumerator <= 0 || durationNumerator > 65536 || durationDenominator <= 0 || durationDenominator > 65536) {
+            return false;
+        }
+        MeasureMeter meter { Fraction(numerator, denominator), Fraction(durationNumerator, durationDenominator), irregular, {} };
+        for (qint32 i = 0; i < staffCount; ++i) {
+            qint32 sn = 0, sd = 0, tn = 0, td = 0, type = 0;
+            in >> sn >> sd >> tn >> td >> type;
+            if (in.status() != QDataStream::Ok || sn <= 0 || sn > 65536 || sd <= 0 || sd > 65536
+                || tn <= 0 || tn > 65536 || td <= 0 || td > 65536
+                || type < 0 || type > static_cast<int>(TimeSigType::CUT_TRIPLE)) {
+                return false;
+            }
+            meter.staves.push_back({ Fraction(sn, sd), Fraction(tn, td), static_cast<TimeSigType>(type) });
+        }
+        meters.push_back(std::move(meter));
+    }
+    if (!in.atEnd() || meters.empty()) {
+        return false;
+    }
+    QByteArray prepared = staffData;
+    if (!prepared.contains("<StaffList ")) {
+        return false;
+    }
+    prepared.replace("<StaffList ", "<StaffList preallocated=\"1\" ");
+    std::vector<PasteStaffMeter> resume;
+    for (staff_idx_t i = 0; i < score->nstaves(); ++i) {
+        resume.push_back(staffMeterAt(score, i, before));
+    }
+    auto setMeter = [](Score* linked, Measure* measure, staff_idx_t i, const PasteStaffMeter& meter) {
+        const track_idx_t track = i * VOICES;
+        const TimeSig* effective = linked->staff(i)->timeSig(measure->tick());
+        if (effective && effective->sig().identical(meter.signature) && effective->stretch() == meter.stretch
+            && effective->timeSigType() == meter.type) {
+            return;
+        }
+        if (!effective && meter.signature.identical(Fraction(4, 4)) && meter.stretch == Fraction(1, 1)
+            && meter.type == TimeSigType::NORMAL) {
+            return;
+        }
+        Segment* segment = measure->undoGetSegmentR(SegmentType::TimeSig, Fraction(0, 1));
+        TimeSig* existing = toTimeSig(segment->element(track));
+        if (existing) {
+            linked->undoRemoveElement(existing, false);
+        }
+        TimeSig* signature = Factory::createTimeSig(segment);
+        signature->setSig(meter.signature, meter.type);
+        signature->setStretch(meter.stretch);
+        signature->setTrack(track);
+        signature->setParent(segment);
+        linked->undoAddElement(signature, false);
+    };
+    Measure* first = nullptr;
+    std::vector<Measure*> insertedMeasures;
+    for (const MeasureMeter& measureMeter : meters) {
+        const Fraction& meter = measureMeter.nominal;
+        Score::InsertMeasureOptions options;
+        options.moveSignaturesClef = false;
+        options.moveStaffTypeChanges = false;
+        options.ignoreBarLines = true;
+        options.needDeselectAll = false;
+        options.nominalTimeSig = meter;
+        options.actualDuration = measureMeter.duration;
+        options.irregular = measureMeter.irregular;
+        MeasureBase* inserted = score->insertMeasure(ElementType::MEASURE, before, options);
+        if (!inserted) {
+            return false;
+        }
+        if (!first) {
+            first = toMeasure(inserted);
+        }
+        insertedMeasures.push_back(toMeasure(inserted));
+        for (staff_idx_t i = 0; i < score->nstaves(); ++i) {
+            PasteStaffMeter desired { meter, Fraction(1, 1), TimeSigType::NORMAL };
+            if (i >= staff && i < staff + staffCount) {
+                desired = measureMeter.staves[i - staff];
+            } else if (resume[i].stretch != Fraction(1, 1)) {
+                desired.signature = resume[i].signature;
+                desired.stretch = (desired.signature / meter).reduced();
+                desired.type = resume[i].type;
+            }
+            for (Score* linked : score->scoreList()) {
+                Staff* linkedStaff = linked == score ? score->staff(i) : score->staff(i)->findLinkedInScore(linked);
+                if (!linkedStaff) {
+                    continue;
+                }
+                Measure* linkedMeasure = linked->tick2measure(inserted->tick());
+                if (!linkedMeasure) {
+                    return false;
+                }
+                setMeter(linked, linkedMeasure, linkedStaff->idx(), desired);
+                if (i < staff || i >= staff + staffCount) {
+                    ChordRest* rest = linkedMeasure->firstChordRest(linkedStaff->idx() * VOICES);
+                    if (rest && rest->isRest()) {
+                        rest->setTicks(measureMeter.duration * desired.stretch);
+                    }
+                }
+            }
+        }
+    }
+    for (staff_idx_t i = 0; i < score->nstaves(); ++i) {
+        for (Score* linked : score->scoreList()) {
+            Staff* linkedStaff = linked == score ? score->staff(i) : score->staff(i)->findLinkedInScore(linked);
+            if (linkedStaff) {
+                setMeter(linked, linked->tick2measure(before->tick()), linkedStaff->idx(), resume[i]);
+            }
+        }
+    }
+    // The inserted bars already provide the required space. Remove their
+    // placeholder rests on the pasted staves before reading the passage.
+    for (Measure* measure : insertedMeasures) {
+        for (staff_idx_t i = staff; i < staff + staffCount; ++i) {
+            ChordRest* rest = measure->firstChordRest(i * VOICES);
+            if (rest) {
+                score->undoRemoveElement(rest);
+            }
+        }
+    }
+    Segment* target = first->undoGetSegmentR(SegmentType::ChordRest, Fraction(0, 1));
+    XmlReader xml(prepared);
+    return score->pasteStaff(xml, target, staff);
+}
+
+void NotationInteraction::pasteWithSelectionFilter()
+{
+    const QMimeData* clipboard = QApplication::clipboard()->mimeData();
+    const QString format = filteredPasteFormat(configuration()->specialPasteFilter());
+    if (!clipboard || !clipboard->hasFormat(format)) {
+        interactive()->info(muse::trc("notation", "Copy the passage again"),
+                            muse::trc("notation", "Copy a passage after choosing the selection filter in Note input preferences."));
+        return;
+    }
+
+    bool includeMeters = true;
+    const std::string choice = configuration()->specialPasteFilter();
+    if (choice.rfind("preset:", 0) == 0) {
+        includeMeters = false;
+        for (const SelectionFilterPreset& preset : configuration()->selectionFilterPresets()) {
+            if (choice == "preset:" + preset.name) {
+                includeMeters = preset.filter.isFiltered(ElementsSelectionFilterTypes::TIME_SIGNATURE);
+                break;
+            }
+        }
+    }
+    QMimeData filtered;
+    filtered.setData(mimeStaffListFormat, clipboard->data(format));
+    QMimeDataAdapter data(&filtered);
+    startEdit(TranslatableString("undoableAction", "Paste with selection filter"));
+    const bool pasted = includeMeters
+                        ? pasteWholeMeasuresWithMeters(score(), clipboard->data(format), clipboard->data(METER_MAP_FORMAT))
+                        : score()->cmdPaste(&data, nullptr, Fraction(1, 1));
+    if (pasted) {
+        apply();
+    } else {
+        rollback();
+        if (includeMeters) {
+            interactive()->info(muse::trc("notation", "Cannot paste time signatures"),
+                                muse::trc("notation", "Select complete measures in the source and destination. Local time signatures are not supported."));
+        }
+    }
+    checkAndShowError();
+}
+
 void NotationInteraction::pasteSelection(const Fraction& scale)
 {
     startEdit(TranslatableString("undoableAction", "Paste"));
@@ -5356,7 +5637,15 @@ void NotationInteraction::pasteSelection(const Fraction& scale)
     } else {
         const QMimeData* mimeData = QApplication::clipboard()->mimeData();
         QMimeDataAdapter ma(mimeData);
-        succeeded = score()->cmdPaste(&ma, nullptr, scale);
+        if (scale == Fraction(1, 1) && mimeData && mimeData->hasFormat(METER_ACTIVE_FORMAT)) {
+            succeeded = pasteWholeMeasuresWithMeters(score(), mimeData->data(mimeStaffListFormat), mimeData->data(METER_MAP_FORMAT));
+            if (!succeeded) {
+                interactive()->info(muse::trc("notation", "Cannot paste time signatures"),
+                                    muse::trc("notation", "Select complete measures in the source and destination. Local time signatures are not supported."));
+            }
+        } else {
+            succeeded = score()->cmdPaste(&ma, nullptr, scale);
+        }
         m_editData.element = nullptr;
     }
 

@@ -50,7 +50,7 @@ enum class NotesInChordSelectionFilterTypes : unsigned int {
     ALL                     = ~(~0u << NUM_NOTES_IN_CHORD_SELECTION_FILTER_TYPES)
 };
 
-static constexpr size_t NUM_ELEMENTS_SELECTION_FILTER_TYPES = 20;
+static constexpr size_t NUM_ELEMENTS_SELECTION_FILTER_TYPES = 28;
 enum class ElementsSelectionFilterTypes : unsigned int {
     NONE                    = 0,
     DYNAMIC                 = 1 << 0,
@@ -73,6 +73,15 @@ enum class ElementsSelectionFilterTypes : unsigned int {
     BREATH                  = 1 << 17,
     TREMOLO                 = 1 << 18,
     GRACE_NOTE              = 1 << 19,
+    TIME_SIGNATURE          = 1 << 20,
+    KEY_SIGNATURE           = 1 << 21,
+    REPEAT_BARLINE          = 1 << 22,
+    REPEAT_ENDING           = 1 << 23,
+    REPEAT_NAVIGATION       = 1 << 24,
+    TEMPO_MARKING           = 1 << 25,
+    INSTRUMENT_CHANGE       = 1 << 26,
+    BARLINE                 = 1 << 27,
+    REPEATS                 = REPEAT_BARLINE | REPEAT_ENDING | REPEAT_NAVIGATION,
     ALL                     = ~(~0u << NUM_ELEMENTS_SELECTION_FILTER_TYPES)
 };
 
@@ -83,13 +92,14 @@ using SelectionFilterTypesVariant = std::variant<VoicesSelectionFilterTypes,
 class SelectionFilter
 {
 public:
-    SelectionFilter() = default;
+    SelectionFilter();
 
     inline bool operator==(const SelectionFilter& f) const
     {
         return m_filteredVoicesTypes == f.m_filteredVoicesTypes
                && m_filteredNotesInChordTypes == f.m_filteredNotesInChordTypes
-               && m_filteredElementsTypes == f.m_filteredElementsTypes;
+               && m_filteredElementsTypes == f.m_filteredElementsTypes
+               && m_includeSingleNotes == f.m_includeSingleNotes;
     }
 
     inline bool operator!=(const SelectionFilter& f) const { return !this->operator==(f); }

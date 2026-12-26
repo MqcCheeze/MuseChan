@@ -21,6 +21,9 @@
  */
 #include "read460.h"
 
+#include <algorithm>
+#include <memory>
+
 #include "../editing/mscoreview.h"
 #include "../editing/transpose.h"
 #include "../types/types.h"
@@ -36,6 +39,8 @@
 #include "dom/figuredbass.h"
 #include "dom/fret.h"
 #include "dom/harmony.h"
+#include "dom/keysig.h"
+#include "dom/system.h"
 #include "dom/lyrics.h"
 #include "dom/masterscore.h"
 #include "dom/measurerepeat.h"
@@ -370,6 +375,7 @@ bool Read460::pasteStaff(XmlReader& e, Segment* dst, staff_idx_t dstStaff, Fract
         Fraction tickStart = Fraction::fromString(e.attribute("tick"));
         Fraction oTickLen = Fraction::fromString(e.attribute("len"));
         Fraction timeStretch = e.hasAttribute("timeStretch") ? Fraction::fromString(e.attribute("timeStretch")) : Fraction(1, 1);
+        const bool preallocated = e.intAttribute("preallocated", 0) != 0;
         tickLen = oTickLen * scale;
         int staffStart = e.intAttribute("staff", 0);
         staves = e.intAttribute("staves", 0);
@@ -419,7 +425,7 @@ bool Read460::pasteStaff(XmlReader& e, Segment* dst, staff_idx_t dstStaff, Fract
             // Check the time stretch for all measures overlapping the destination range.
             for (Measure* m = dst->measure(); m && m->tick() < oEndTick; m = m->nextMeasure()) {
                 Fraction mTimeStretch = dst->score()->staff(dstStaffIdx)->timeStretch(m->tick());
-                if (mTimeStretch != timeStretch) {
+                if (!preallocated && mTimeStretch != timeStretch) {
                     LOGD(
                         "Can't paste due to different time stretch ratios (src time stretch: %d/%d, dst time stretch: %d/%d)",
                         timeStretch.numerator(), timeStretch.denominator(), mTimeStretch.numerator(), mTimeStretch.denominator());
@@ -447,10 +453,62 @@ bool Read460::pasteStaff(XmlReader& e, Segment* dst, staff_idx_t dstStaff, Fract
                         assert(voiceId < VOICES);
                         voiceOffset[voiceId] = Fraction::fromTicks(e.readInt()) * timeStretch;
                     }
-                    if (!score->makeGap1(dstTick, dstStaffIdx, tickLen * timeStretch, voiceOffset)) {
+                    if (!preallocated && !score->makeGap1(dstTick, dstStaffIdx, tickLen * timeStretch, voiceOffset)) {
                         LOGD() << "cannot make gap in staff " << dstStaffIdx << " at tick " << dstTick.ticks();
                         done = true;             // break main loop, cannot make gap
                         break;
+                    }
+                } else if (tag == "NavigationItems") {
+                    while (e.readNextStartElement()) {
+                        if (e.name() != "NavigationItem") {
+                            e.skipCurrentElement();
+                            continue;
+                        }
+                        const Fraction tick = dstTick + Fraction::fromString(e.attribute("offset")) * scale;
+                        const bool hasLength = e.hasAttribute("length");
+                        const Fraction length = hasLength ? Fraction::fromString(e.attribute("length")) * scale : Fraction(0, 1);
+                        while (e.readNextStartElement()) {
+                            Measure* measure = score->tick2measure(tick);
+                            if (!measure || (e.name() != "Marker" && e.name() != "Jump" && e.name() != "Volta")) {
+                                e.skipCurrentElement();
+                                continue;
+                            }
+                            EngravingItem* item = Factory::createItemByName(e.name(), measure);
+                            if (!item) {
+                                e.skipCurrentElement();
+                                continue;
+                            }
+                            item->setTrack(dstStaff * VOICES);
+                            TRead::readItem(item, e, ctx);
+                            if (hasLength && item->isVolta()) {
+                                Spanner* spanner = toSpanner(item);
+                                spanner->setParent(score->dummy()->system());
+                                spanner->setTick(tick);
+                                spanner->setTick2(tick + length);
+                                spanner->setTrack2(dstStaff * VOICES);
+                            } else {
+                                item->setParent(measure);
+                            }
+                            score->undoAddElement(item);
+                        }
+                    }
+                } else if (tag == "RepeatBarlines") {
+                    while (e.readNextStartElement()) {
+                        if (e.name() != "Repeat") {
+                            e.skipCurrentElement();
+                            continue;
+                        }
+                        const Fraction tick = dstTick + Fraction::fromString(e.attribute("offset")) * scale;
+                        const bool start = e.intAttribute("start", 0) != 0;
+                        const int count = e.intAttribute("count", 2);
+                        Measure* measure = score->tick2measure(start ? tick : tick - Fraction::eps());
+                        if (measure && (start ? measure->tick() == tick : measure->endTick() == tick)) {
+                            measure->undoChangeProperty(start ? Pid::REPEAT_START : Pid::REPEAT_END, true);
+                            if (!start) {
+                                measure->undoChangeProperty(Pid::REPEAT_COUNT, std::max(2, count));
+                            }
+                        }
+                        e.skipCurrentElement();
                     }
                 } else if (tag == "location") {
                     Location loc = Location::relative();
@@ -627,8 +685,9 @@ bool Read460::pasteStaff(XmlReader& e, Segment* dst, staff_idx_t dstStaff, Fract
                                 // shorten duration
                                 // exempt notes in tuplets, since we don't allow copy of partial tuplet anyhow
                                 // TODO: figure out a reasonable fudge factor to make sure shorten tuplets appropriately if we do ever copy a partial tuplet
-                                cr->setTicks(newLength * timeStretch);
-                                cr->setDurationType(newLength * timeStretch);
+                                const Fraction stretch = preallocated ? score->staff(dstStaffIdx)->timeStretch(tick) : timeStretch;
+                                cr->setTicks(newLength * stretch);
+                                cr->setDurationType(newLength * stretch);
                             }
                         }
                         score->pasteChordRest(cr, tick);
@@ -636,6 +695,14 @@ bool Read460::pasteStaff(XmlReader& e, Segment* dst, staff_idx_t dstStaff, Fract
                 } else if (tag == "Spanner") {
                     TRead::readSpanner(e, ctx, score, ctx.track());
                     spannerFound = true;
+                } else if (tag == "KeySig") {
+                    std::unique_ptr<KeySig> key(Factory::createKeySig(score->dummy()->segment()));
+                    key->setTrack(ctx.track());
+                    TRead::read(key.get(), e, ctx);
+                    const Fraction tick = doScale ? (ctx.tick() - dstTick) * scale + dstTick : ctx.tick();
+                    KeySigEvent event = key->keySigEvent();
+                    event.setKey(event.concertKey());
+                    score->undoChangeKeySig(score->staff(ctx.track() / VOICES), tick, event);
                 } else if (tag == "Harmony") {
                     // transpose
                     Fraction tick = doScale ? (ctx.tick() - dstTick) * scale + dstTick : ctx.tick();
@@ -677,12 +744,19 @@ bool Read460::pasteStaff(XmlReader& e, Segment* dst, staff_idx_t dstStaff, Fract
                            || tag == "Capo"
                            || tag == "StringTunings"
                            || tag == "TempoText"
+                           || tag == "Tempo"
+                           || tag == "InstrumentChange"
+                           || tag == "PlayCountText"
                            || tag == "FiguredBass"
                            || tag == "Sticking"
                            || tag == "Fermata"
                            || tag == "HarpPedalDiagram"
                            ) {
-                    EngravingItem* el = Factory::createItemByName(tag, score->dummy());
+                    EngravingItem* el = Factory::createItemByName(tag == "TempoText" ? AsciiStringView("Tempo") : tag, score->dummy());
+                    if (!el) {
+                        e.skipCurrentElement();
+                        continue;
+                    }
                     el->setTrack(ctx.track());                // a valid track might be necessary for el->read() to work
                     if (el->isFermata()) {
                         el->setPlacement(el->track() & 1 ? PlacementV::BELOW : PlacementV::ABOVE);

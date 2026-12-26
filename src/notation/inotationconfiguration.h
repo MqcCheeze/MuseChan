@@ -30,6 +30,7 @@
 #include "types/retval.h"
 #include "io/path.h"
 #include "notationtypes.h"
+#include "types/selectionfilterpreset.h"
 #include "global/globaltypes.h"
 
 namespace mu::notation {
@@ -142,6 +143,15 @@ public:
     virtual muse::io::path_t partStyleFilePath() const = 0;
     virtual void setPartStyleFilePath(const muse::io::path_t& path) = 0;
     virtual muse::async::Channel<muse::io::path_t> partStyleFilePathChanged() const = 0;
+
+    virtual engraving::SelectionFilter defaultSelectionFilter() const = 0;
+    virtual void setDefaultSelectionFilter(const engraving::SelectionFilter& filter) = 0;
+    virtual std::vector<SelectionFilterPreset> selectionFilterPresets() const = 0;
+    virtual void setSelectionFilterPresets(const std::vector<SelectionFilterPreset>& presets) = 0;
+    virtual muse::async::Notification selectionFilterPreferencesChanged() const = 0;
+    virtual std::string specialPasteFilter() const = 0;
+    virtual void setSpecialPasteFilter(const std::string& filter) = 0;
+    virtual muse::async::Notification specialPasteFilterChanged() const = 0;
 
     virtual NoteInputMethod defaultNoteInputMethod() const = 0;
     virtual void setDefaultNoteInputMethod(NoteInputMethod method) = 0;

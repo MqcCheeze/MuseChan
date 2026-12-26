@@ -21,9 +21,20 @@
  */
 
 #include "selectionfilter.h"
+
+#include "chord.h"
+#include "barline.h"
 #include "tuplet.h"
 
 using namespace mu::engraving;
+
+SelectionFilter::SelectionFilter()
+{
+    setFiltered(ElementsSelectionFilterTypes::KEY_SIGNATURE, false);
+    setFiltered(ElementsSelectionFilterTypes::REPEATS, false);
+    setFiltered(ElementsSelectionFilterTypes::INSTRUMENT_CHANGE, false);
+    setFiltered(ElementsSelectionFilterTypes::BARLINE, false);
+}
 
 struct FilterParams {
     unsigned int otherFilter = 0;
@@ -133,6 +144,30 @@ bool SelectionFilter::canSelect(const EngravingItem* e) const
     }
 
     switch (e->type()) {
+    case ElementType::TIMESIG:
+        return isFiltered(ElementsSelectionFilterTypes::TIME_SIGNATURE);
+    case ElementType::KEYSIG:
+        return isFiltered(ElementsSelectionFilterTypes::KEY_SIGNATURE);
+    case ElementType::INSTRUMENT_CHANGE:
+        return isFiltered(ElementsSelectionFilterTypes::INSTRUMENT_CHANGE);
+    case ElementType::TEMPO_TEXT:
+    case ElementType::GRADUAL_TEMPO_CHANGE:
+    case ElementType::GRADUAL_TEMPO_CHANGE_SEGMENT:
+        return isFiltered(ElementsSelectionFilterTypes::TEMPO_MARKING);
+    case ElementType::VOLTA:
+    case ElementType::VOLTA_SEGMENT:
+        return isFiltered(ElementsSelectionFilterTypes::REPEAT_ENDING);
+    case ElementType::MARKER:
+    case ElementType::JUMP:
+    case ElementType::PLAY_COUNT_TEXT:
+        return isFiltered(ElementsSelectionFilterTypes::REPEAT_NAVIGATION);
+    case ElementType::BAR_LINE:
+        if (toBarLine(e)->barLineType() == BarLineType::START_REPEAT
+            || toBarLine(e)->barLineType() == BarLineType::END_REPEAT
+            || toBarLine(e)->barLineType() == BarLineType::END_START_REPEAT) {
+            return isFiltered(ElementsSelectionFilterTypes::REPEAT_BARLINE);
+        }
+        return isFiltered(ElementsSelectionFilterTypes::BARLINE);
     case ElementType::DYNAMIC:
         return isFiltered(ElementsSelectionFilterTypes::DYNAMIC);
     case ElementType::HAIRPIN:

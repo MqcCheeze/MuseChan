@@ -148,6 +148,15 @@ public:
     muse::async::Channel<muse::io::path_t> partStyleFilePathChanged() const override;
 
     NoteInputMethod defaultNoteInputMethod() const override;
+    engraving::SelectionFilter defaultSelectionFilter() const override;
+    void setDefaultSelectionFilter(const engraving::SelectionFilter& filter) override;
+    std::vector<SelectionFilterPreset> selectionFilterPresets() const override;
+    void setSelectionFilterPresets(const std::vector<SelectionFilterPreset>& presets) override;
+    muse::async::Notification selectionFilterPreferencesChanged() const override;
+
+    std::string specialPasteFilter() const override;
+    void setSpecialPasteFilter(const std::string& filter) override;
+    muse::async::Notification specialPasteFilterChanged() const override;
     void setDefaultNoteInputMethod(NoteInputMethod method) override;
     muse::async::Notification defaultNoteInputMethodChanged() const override;
 
@@ -256,6 +265,8 @@ private:
     muse::async::Notification m_isOnlyInvertInDarkThemeChanged;
 
     muse::async::Notification m_defaultNoteInputMethodChanged;
+    muse::async::Notification m_selectionFilterPreferencesChanged;
+    muse::async::Notification m_specialPasteFilterChanged;
     muse::async::Notification m_addAccidentalDotsArticulationsToNextNoteEnteredChanged;
     muse::async::Notification m_useNoteInputCursorInInputByDurationChanged;
     muse::async::Notification m_isMidiInputEnabledChanged;

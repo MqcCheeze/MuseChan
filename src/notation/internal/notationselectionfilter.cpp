@@ -26,9 +26,12 @@
 
 using namespace muse;
 using namespace mu::notation;
+using namespace mu::engraving;
 
-NotationSelectionFilter::NotationSelectionFilter(const IGetScore* getScore, const std::function<void()>& selectionChangedCallback)
-    : m_getScore(getScore), m_selectionChangedCallback(selectionChangedCallback)
+NotationSelectionFilter::NotationSelectionFilter(const IGetScore* getScore, const std::function<void()>& selectionChangedCallback,
+                                                 const std::function<void()>& timeSignaturesChangedCallback)
+    : m_getScore(getScore), m_selectionChangedCallback(selectionChangedCallback),
+    m_timeSignaturesChangedCallback(timeSignaturesChangedCallback)
 {
 }
 
@@ -37,16 +40,34 @@ bool NotationSelectionFilter::isSelectionTypeFiltered(const SelectionFilterTypes
     return score()->selectionFilter().isFiltered(variant);
 }
 
+SelectionFilter NotationSelectionFilter::filter() const
+{
+    return score()->selectionFilter();
+}
+
 void NotationSelectionFilter::setSelectionTypeFiltered(const SelectionFilterTypesVariant& variant, bool filtered)
 {
-    engraving::Selection& selection = score()->selection();
+    SelectionFilter updated = filter();
+    updated.setFiltered(variant, filtered);
+    setFilter(updated);
+}
 
-    score()->selectionFilter().setFiltered(variant, filtered);
+void NotationSelectionFilter::setFilter(const SelectionFilter& filter)
+{
+    engraving::Selection& selection = score()->selection();
+    const bool hadTimeSignatures = isSelectionTypeFiltered(ElementsSelectionFilterTypes::TIME_SIGNATURE);
+
+    score()->selectionFilter() = filter;
+    score()->setSelectionChanged(true);
 
     if (selection.isRange()) {
         selection.updateSelectedElements();
-        m_selectionChangedCallback();
     }
+    if (hadTimeSignatures != isSelectionTypeFiltered(ElementsSelectionFilterTypes::TIME_SIGNATURE)
+        && m_timeSignaturesChangedCallback) {
+        m_timeSignaturesChangedCallback();
+    }
+    m_selectionChangedCallback();
 }
 
 bool NotationSelectionFilter::includeSingleNotes() const
@@ -56,14 +77,9 @@ bool NotationSelectionFilter::includeSingleNotes() const
 
 void NotationSelectionFilter::setIncludeSingleNotes(bool include)
 {
-    engraving::Selection& selection = score()->selection();
-
-    score()->selectionFilter().setIncludeSingleNotes(include);
-
-    if (selection.isRange()) {
-        selection.updateSelectedElements();
-        m_selectionChangedCallback();
-    }
+    SelectionFilter updated = filter();
+    updated.setIncludeSingleNotes(include);
+    setFilter(updated);
 }
 
 mu::engraving::Score* NotationSelectionFilter::score() const

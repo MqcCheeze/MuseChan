@@ -30,6 +30,9 @@ class INotationSelectionFilter
 public:
     virtual ~INotationSelectionFilter() = default;
 
+    virtual engraving::SelectionFilter filter() const = 0;
+    virtual void setFilter(const engraving::SelectionFilter& filter) = 0;
+
     virtual bool isSelectionTypeFiltered(const SelectionFilterTypesVariant& variant) const = 0;
     virtual void setSelectionTypeFiltered(const SelectionFilterTypesVariant& variant, bool filtered) = 0;
 

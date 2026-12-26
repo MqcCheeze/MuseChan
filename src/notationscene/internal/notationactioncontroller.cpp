@@ -227,6 +227,11 @@ void NotationActionController::init()
     registerAction("notation-paste-half", [this]() { pasteSelection(PastingType::Half); });
     registerAction("notation-paste-double", [this]() { pasteSelection(PastingType::Double); });
     registerAction("notation-paste-special", [this]() { pasteSelection(PastingType::Special); });
+    registerAction("notation-paste-with-filter", [this]() {
+        if (auto interaction = currentNotationInteraction()) {
+            interaction->pasteWithSelectionFilter();
+        }
+    });
     registerAction("notation-swap", &Interaction::swapSelection, &Controller::hasSelection);
     registerAction("action://notation/delete", &Interaction::deleteSelection, &Controller::hasSelection);
 

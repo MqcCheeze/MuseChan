@@ -203,6 +203,7 @@ public:
     void copyLyrics() override;
     void repeatSelection() override;
     void pasteSelection(const Fraction& scale = Fraction(1, 1)) override;
+    void pasteWithSelectionFilter() override;
     void swapSelection() override;
     void deleteSelection() override;
     void flipSelection() override;

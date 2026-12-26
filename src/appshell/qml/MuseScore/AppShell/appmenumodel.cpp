@@ -250,6 +250,7 @@ MenuItem* AppMenuModel::makeEditMenu()
         makeMenuItem("action://notation/cut"),
         makeMenuItem("action://notation/copy"),
         makeMenuItem("action://notation/paste"),
+        makeMenuItem("notation-paste-with-filter"),
         makeMenuItem("notation-paste-half"),
         makeMenuItem("notation-paste-double"),
         makeMenuItem("notation-swap"),

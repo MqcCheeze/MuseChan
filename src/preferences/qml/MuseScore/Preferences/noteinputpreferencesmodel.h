@@ -41,6 +41,10 @@ class NoteInputPreferencesModel : public QObject, public muse::Contextable, publ
     QML_ELEMENT;
 
     Q_PROPERTY(
+        QString specialPasteFilter READ specialPasteFilter WRITE setSpecialPasteFilter NOTIFY specialPasteFilterChanged)
+    Q_PROPERTY(QVariantList specialPasteOptions READ specialPasteOptions NOTIFY specialPasteOptionsChanged)
+
+    Q_PROPERTY(
         int defaultNoteInputMethod READ defaultNoteInputMethod WRITE setDefaultNoteInputMethod NOTIFY defaultNoteInputMethodChanged)
     Q_PROPERTY(
         bool addAccidentalDotsArticulationsToNextNoteEntered READ addAccidentalDotsArticulationsToNextNoteEntered WRITE setAddAccidentalDotsArticulationsToNextNoteEntered NOTIFY addAccidentalDotsArticulationsToNextNoteEnteredChanged)
@@ -89,6 +93,10 @@ public:
     explicit NoteInputPreferencesModel(QObject* parent = nullptr);
 
     Q_INVOKABLE void load();
+
+    QString specialPasteFilter() const;
+    void setSpecialPasteFilter(const QString& filter);
+    QVariantList specialPasteOptions() const;
 
     Q_INVOKABLE QVariantList noteInputMethods() const;
 
@@ -144,6 +152,8 @@ public slots:
     void setAutoUpdateFretboardDiagrams(bool value);
 
 signals:
+    void specialPasteFilterChanged();
+    void specialPasteOptionsChanged();
     void defaultNoteInputMethodChanged(int value);
     void addAccidentalDotsArticulationsToNextNoteEnteredChanged(bool value);
     void useNoteInputCursorInInputByDurationChanged(bool value);

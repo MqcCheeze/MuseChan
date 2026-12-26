@@ -31,6 +31,13 @@ NoteInputPreferencesModel::NoteInputPreferencesModel(QObject* parent)
 
 void NoteInputPreferencesModel::load()
 {
+    notationConfiguration()->specialPasteFilterChanged().onNotify(this, [this]() {
+        emit specialPasteFilterChanged();
+    });
+    notationConfiguration()->selectionFilterPreferencesChanged().onNotify(this, [this]() {
+        emit specialPasteOptionsChanged();
+        emit specialPasteFilterChanged();
+    });
     notationConfiguration()->defaultNoteInputMethodChanged().onNotify(this, [this]() {
         emit defaultNoteInputMethodChanged(defaultNoteInputMethod());
     });
@@ -106,6 +113,35 @@ void NoteInputPreferencesModel::load()
     engravingConfiguration()->autoUpdateFretboardDiagramsChanged().onReceive(this, [this](bool value) {
         emit autoUpdateFretboardDiagramsChanged(value);
     });
+}
+
+QString NoteInputPreferencesModel::specialPasteFilter() const
+{
+    const QString selected = QString::fromStdString(notationConfiguration()->specialPasteFilter());
+    for (const QVariant& option : specialPasteOptions()) {
+        if (option.toMap().value("value").toString() == selected) {
+            return selected;
+        }
+    }
+    return "current";
+}
+
+void NoteInputPreferencesModel::setSpecialPasteFilter(const QString& filter)
+{
+    notationConfiguration()->setSpecialPasteFilter(filter.toStdString());
+}
+
+QVariantList NoteInputPreferencesModel::specialPasteOptions() const
+{
+    QVariantList result {
+        QVariantMap { { "text", muse::qtrc("preferences", "Current selection filter + time signature changes") }, { "value", "current" } },
+        QVariantMap { { "text", muse::qtrc("preferences", "All") }, { "value", "all" } }
+    };
+    for (const notation::SelectionFilterPreset& preset : notationConfiguration()->selectionFilterPresets()) {
+        const QString name = QString::fromStdString(preset.name);
+        result.append(QVariantMap { { "text", name }, { "value", "preset:" + name } });
+    }
+    return result;
 }
 
 QVariantList NoteInputPreferencesModel::noteInputMethods() const

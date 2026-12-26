@@ -348,6 +348,12 @@ const UiActionList NotationUiActions::s_actions = {
              TranslatableString("action", "Paste special"),
              TranslatableString("action", "Paste special")
              ),
+    UiAction("notation-paste-with-filter",
+             mu::context::UiCtxProjectOpened,
+             mu::context::CTX_NOTATION_OPENED,
+             TranslatableString("action", "Paste with selection filter"),
+             TranslatableString("action", "Paste with selection filter")
+             ),
     UiAction("notation-swap",
              mu::context::UiCtxProjectOpened,
              mu::context::CTX_NOTATION_FOCUSED,

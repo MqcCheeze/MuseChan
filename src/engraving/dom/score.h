@@ -942,6 +942,9 @@ public:
         bool cloneBoxToAllParts = true;
         bool moveStaffTypeChanges = true;
         bool ignoreBarLines = false;
+        std::optional<Fraction> nominalTimeSig;
+        std::optional<Fraction> actualDuration;
+        std::optional<bool> irregular;
     };
 
     MeasureBase* insertMeasure(ElementType type, MeasureBase* beforeMeasure = nullptr,

@@ -74,6 +74,117 @@ Item {
 
             spacing: 10
 
+            Column {
+                width: parent.width
+                spacing: 8
+
+                property NavigationPanel navigation: NavigationPanel {
+                    name: "SelectionFilterPresetPanel"
+                    section: root.navigationSection
+                    order: root.navigationOrderStart
+                    direction: NavigationPanel.Vertical
+                }
+                id: presetsSection
+
+                CheckBox {
+                    width: parent.width
+                    enabled: elementsModel.enabled
+                    text: qsTrc("notation", "Default")
+                    checked: elementsModel.currentPresetId === "default"
+                    navigation.panel: presetsSection.navigation
+                    navigation.row: 0
+                    onClicked: elementsModel.applyPreset("default")
+                }
+
+                Repeater {
+                    model: elementsModel.presets.slice(0, 4)
+                    delegate: CheckBox {
+                        required property var modelData
+                        required property int index
+                        width: presetsSection.width
+                        enabled: elementsModel.enabled
+                        text: modelData.text
+                        checked: elementsModel.currentPresetId === modelData.value
+                        navigation.panel: presetsSection.navigation
+                        navigation.row: index + 1
+                        onClicked: elementsModel.applyPreset(modelData.value)
+                    }
+                }
+
+                FlatButton {
+                    id: morePresetsButton
+                    visible: elementsModel.presets.length > 4
+                    anchors.right: parent.right
+                    width: 24
+                    height: contentColumn.buttonHeight
+                    enabled: elementsModel.enabled
+                    transparent: true
+                    icon: IconCode.MENU_THREE_DOTS
+                    toolTipTitle: qsTrc("notation", "More selection filter presets")
+                    navigation.panel: presetsSection.navigation
+                    navigation.row: 5
+                    navigation.accessible.name: qsTrc("notation", "More selection filter presets")
+                    onClicked: {
+                        morePresets.openPolicies = 0
+                        morePresets.toggleOpened()
+                    }
+                    Connections {
+                        target: morePresetsButton.mouseArea
+
+                        function onHoveredChanged() {
+                            if (morePresetsButton.mouseArea.containsMouse) {
+                                presetHoverTimer.restart()
+                            } else {
+                                presetHoverTimer.stop()
+                            }
+                        }
+                    }
+                    Timer {
+                        id: presetHoverTimer
+                        interval: 600
+                        onTriggered: {
+                            morePresets.openPolicies = PopupView.NoActivateFocus
+                            morePresets.open()
+                        }
+                    }
+                    StyledPopupView {
+                        id: morePresets
+                        contentWidth: Math.max(200, presetsSection.width)
+                        contentHeight: overflowPresets.implicitHeight
+                        padding: 8
+                        Column {
+                            id: overflowPresets
+                            width: parent.width
+                            spacing: 4
+                            property NavigationPanel navigation: NavigationPanel {
+                                name: "SelectionFilterOverflowPresets"
+                                section: morePresets.navigationSection
+                                order: 1
+                                direction: NavigationPanel.Vertical
+                            }
+                            Repeater {
+                                model: elementsModel.presets.slice(4)
+                                delegate: CheckBox {
+                                    required property var modelData
+                                    required property int index
+                                    width: overflowPresets.width
+                                    text: modelData.text
+                                    checked: elementsModel.currentPresetId === modelData.value
+                                    navigation.panel: overflowPresets.navigation
+                                    navigation.row: index
+                                    onClicked: {
+                                        elementsModel.applyPreset(modelData.value)
+                                        morePresets.close()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            SeparatorLine {}
+
             SelectionFilterSection {
                 id: voicesSection
 
@@ -205,25 +316,79 @@ Item {
 
                     interactive: false
 
-                    delegate: CheckBox {
+                    delegate: RowLayout {
+                        id: elementRow
                         required property var model
                         required property int index
-
                         width: ListView.view.width
+                        spacing: 2
 
-                        text: model.title
+                        CheckBox {
+                            Layout.fillWidth: true
+                            text: elementRow.model.title
+                            navigation.panel: notationElementsSection.navigation
+                            navigation.row: elementRow.index
+                            navigation.column: 0
+                            checked: elementRow.model.isSelected
+                            isIndeterminate: elementRow.model.isIndeterminate
+                            onClicked: elementRow.model.isSelected = !checked
+                        }
 
-                        navigation.panel: notationElementsSection.navigation
-                        navigation.row: index
+                        FlatButton {
+                            visible: elementRow.index === elementsModel.repeatsRow
+                            Layout.preferredWidth: 24
+                            Layout.preferredHeight: 24
+                            transparent: true
+                            icon: IconCode.MENU_THREE_DOTS
+                            toolTipTitle: qsTrc("notation", "Repeat options")
+                            navigation.panel: notationElementsSection.navigation
+                            navigation.row: elementRow.index
+                            navigation.column: 1
+                            onClicked: repeatMenu.toggleOpened(elementsModel.repeatOptions)
 
-                        checked: model.isSelected
-                        isIndeterminate: model.isIndeterminate
-                        onClicked: {
-                            model.isSelected = !checked
+                            StyledMenuLoader {
+                                id: repeatMenu
+                                onHandleMenuItem: function(itemId) {
+                                    elementsModel.toggleRepeatOption(itemId)
+                                }
+                            }
                         }
                     }
                 }
             }
+
+            SeparatorLine {}
+
+            RowLayout {
+                width: parent.width
+                spacing: 6
+                CheckBox {
+                    id: timeSignaturesCheckBox
+
+                    enabled: elementsModel.enabled
+
+                    Layout.fillWidth: true
+                    text: qsTrc("notation", "Time signatures")
+                    checked: elementsModel.timeSignaturesSelected
+
+                    navigation.name: "TimeSignaturesSelectionFilter"
+                    navigation.panel: NavigationPanel {
+                        name: "TimeSignaturesSelectionFilterPanel"
+                        section: root.navigationSection
+                        order: root.navigationOrderStart + 4
+                    }
+                    navigation.row: 0
+                    navigation.accessible.description: elementsModel.timeSignaturesToolTip
+
+                    onClicked: elementsModel.timeSignaturesSelected = !checked
+                }
+                StyledTextLabel {
+                    text: qsTrc("notation", "paste insert")
+                    color: ui.theme.fontPrimaryColor
+                    opacity: 0.6
+                }
+            }
+
         }
     }
 
@@ -233,7 +398,7 @@ Item {
         property NavigationPanel navigation: NavigationPanel {
             name: "ClearAllSelectAllRow"
             section: root.navigationSection
-            order: root.navigationOrderStart + 4
+            order: root.navigationOrderStart + 5
             direction: NavigationPanel.Horizontal
         }
 

@@ -35,6 +35,7 @@
 #include "accidental.h"
 #include "arpeggio.h"
 #include "articulation.h"
+#include "barline.h"
 #include "beam.h"
 #include "breath.h"
 #include "chord.h"
@@ -63,6 +64,7 @@
 #include "select.h"
 #include "staff.h"
 #include "stafftextbase.h"
+#include "spanner.h"
 #include "stem.h"
 #include "stemslash.h"
 #include "sticking.h"
@@ -833,9 +835,85 @@ void Selection::updateSelectedElements()
     const Fraction rangeStart = tickStart();
     const Fraction rangeEnd = tickEnd();
 
+    // Structural elements can precede the first chord/rest segment or sit at the
+    // right edge of the range. Include their visible objects for highlighting.
+    for (Measure* measure = m_score->tick2measure(rangeStart); measure && measure->tick() < rangeEnd;
+         measure = measure->nextMeasure()) {
+        for (Segment* segment = measure->first(); segment; segment = segment->next()) {
+            if (!segment->enabled()) {
+                continue;
+            }
+            const Fraction tick = segment->tick();
+            const bool atRightEdge = segment->isEndBarLineType() && tick == rangeEnd;
+            if (tick < rangeStart || (tick >= rangeEnd && !atRightEdge)) {
+                continue;
+            }
+            for (EngravingItem* item : segment->annotations()) {
+                const bool inStaffRange = item->staffIdx() >= m_staffStart && item->staffIdx() < m_staffEnd;
+                if ((item->systemFlag() || (item->isPlayCountText() && inStaffRange)) && !item->generated()
+                    && canSelect(item) && !muse::contains(m_el, item)) {
+                    m_el.push_back(item);
+                }
+            }
+            if (!segment->isKeySigType() && !segment->isTimeSigType()
+                && !(segment->segmentType() & SegmentType::BarLineType)) {
+                continue;
+            }
+            for (staff_idx_t staff = m_staffStart; staff < m_staffEnd; ++staff) {
+                EngravingItem* item = segment->element(staff * VOICES);
+                if (!item || (!item->isKeySig() && !item->isTimeSig() && !item->isBarLine())) {
+                    continue;
+                }
+                bool generatedRepeat = false;
+                if (item->isBarLine()) {
+                    const BarLineType type = toBarLine(item)->barLineType();
+                    generatedRepeat = type == BarLineType::START_REPEAT || type == BarLineType::END_REPEAT
+                                      || type == BarLineType::END_START_REPEAT;
+                }
+                if ((!item->generated() || generatedRepeat) && canSelect(item) && !muse::contains(m_el, item)) {
+                    m_el.push_back(item);
+                }
+            }
+        }
+    }
+
+    // Navigation markings are score-wide, including when only lower staves are selected.
+    if (selectionFilter().isFiltered(ElementsSelectionFilterTypes::REPEAT_NAVIGATION)) {
+        for (Measure* measure = m_score->tick2measure(rangeStart); measure && measure->tick() < rangeEnd;
+             measure = measure->nextMeasure()) {
+            if (measure->tick() < rangeStart) {
+                continue;
+            }
+            for (EngravingItem* item : measure->el()) {
+                if ((item->isMarker() || item->isJump()) && !muse::contains(m_el, item)) {
+                    m_el.push_back(item);
+                }
+            }
+        }
+    }
+
     //! NOTE: Ties are NOT handled in here - these are note anchored and handled in appendChordRest...
     for (auto i = m_score->spanner().begin(); i != m_score->spanner().end(); ++i) {
         Spanner* sp = (*i).second;
+        if (sp->isVolta()) {
+            if (selectionFilter().isFiltered(ElementsSelectionFilterTypes::REPEAT_ENDING)
+                && sp->tick() >= rangeStart && sp->tick2() <= rangeEnd) {
+                for (SpannerSegment* seg : sp->spannerSegments()) {
+                    m_el.push_back(seg);
+                }
+            }
+            continue;
+        }
+        if (sp->systemFlag()) {
+            if (rangeStart < sp->tick2() && rangeEnd > sp->tick()) {
+                for (SpannerSegment* seg : sp->spannerSegments()) {
+                    if (canSelect(seg) && !muse::contains(m_el, static_cast<EngravingItem*>(seg))) {
+                        m_el.push_back(seg);
+                    }
+                }
+            }
+            continue;
+        }
         // ignore spanners belonging to other tracks
         if (sp->track() < startTrack || sp->track() >= endTrack) {
             continue;
@@ -1146,6 +1224,57 @@ muse::ByteArray Selection::staffMimeData() const
             }
         }
         xml.endElement();     // </voiceOffset>
+
+        // Repeats belong to measures rather than individual staff segments.
+        if (staffIdx == staffStart() && filter.isFiltered(ElementsSelectionFilterTypes::REPEAT_BARLINE)) {
+            xml.startElement("RepeatBarlines");
+            for (Measure* measure = score()->tick2measure(tickStart()); measure && measure->tick() < tickEnd();
+                 measure = measure->nextMeasure()) {
+                if (measure->repeatStart() && measure->tick() >= tickStart()) {
+                    xml.tag("Repeat", { { "offset", (measure->tick() - tickStart()).toString() }, { "start", 1 } });
+                }
+                if (measure->repeatEnd() && measure->endTick() <= tickEnd()) {
+                    xml.tag("Repeat", { { "offset", (measure->endTick() - tickStart()).toString() },
+                                        { "count", measure->repeatCount() } });
+                }
+            }
+            xml.endElement();
+        }
+
+        // Navigation markings are score-wide and can live outside the selected staves.
+        if (staffIdx == staffStart() && (filter.isFiltered(ElementsSelectionFilterTypes::REPEAT_NAVIGATION)
+                                        || filter.isFiltered(ElementsSelectionFilterTypes::REPEAT_ENDING))) {
+            auto writer = rw::RWRegister::writer(m_score->iocContext());
+            xml.startElement("NavigationItems");
+            for (Measure* measure = score()->tick2measure(tickStart()); measure && measure->tick() < tickEnd();
+                 measure = measure->nextMeasure()) {
+                if (measure->tick() < tickStart()) {
+                    continue;
+                }
+                for (EngravingItem* item : measure->el()) {
+                    if (!filter.isFiltered(ElementsSelectionFilterTypes::REPEAT_NAVIGATION)
+                        || (!item->isMarker() && !item->isJump())) {
+                        continue;
+                    }
+                    xml.startElement("NavigationItem", { { "offset", (measure->tick() - tickStart()).toString() } });
+                    writer->writeItem(item, xml);
+                    xml.endElement();
+                }
+            }
+            auto voltas = score()->spannerMap().findOverlapping(tickStart().ticks(), tickEnd().ticks());
+            for (const auto& entry : voltas) {
+                Spanner* spanner = entry.value;
+                if (!spanner->isVolta() || !filter.isFiltered(ElementsSelectionFilterTypes::REPEAT_ENDING)
+                    || spanner->tick() < tickStart() || spanner->tick2() > tickEnd()) {
+                    continue;
+                }
+                xml.startElement("NavigationItem", { { "offset", (spanner->tick() - tickStart()).toString() },
+                                                     { "length", spanner->ticks().toString() } });
+                writer->writeItem(static_cast<EngravingItem*>(spanner), xml);
+                xml.endElement();
+            }
+            xml.endElement();
+        }
 
         rw::RWRegister::writer(m_score->iocContext())->writeSegments(xml, &filter, startTrack, endTrack, seg1, seg2, false, false, curTick);
         xml.endElement();
@@ -1496,6 +1625,11 @@ bool Selection::canCopy() const
 
     Fraction endTick = m_endSegment ? m_endSegment->tick() : m_score->lastSegment()->tick();
     Fraction timeStretch(1, 0);
+    const Measure* firstMeasure = m_score->tick2measure(tickStart());
+    const Measure* lastMeasure = m_score->tick2measure(tickEnd() - Fraction::eps());
+    const bool preserveLocalMeters = selectionFilter().isFiltered(ElementsSelectionFilterTypes::TIME_SIGNATURE)
+                                     && firstMeasure && lastMeasure && firstMeasure->tick() == tickStart()
+                                     && lastMeasure->endTick() == tickEnd();
 
     for (staff_idx_t staffIdx = m_staffStart; staffIdx != m_staffEnd; ++staffIdx) {
         for (voice_idx_t voice = 0; voice < VOICES; ++voice) {
@@ -1540,7 +1674,7 @@ bool Selection::canCopy() const
             Fraction mTimeStretch = m_score->staff(staffIdx)->timeStretch(m->tick());
             if (!timeStretch.isValid()) {
                 timeStretch = mTimeStretch;
-            } else if (timeStretch != mTimeStretch) {
+            } else if (timeStretch != mTimeStretch && !preserveLocalMeters) {
                 return false;
             }
         }

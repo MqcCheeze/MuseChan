@@ -26,16 +26,22 @@ import Muse.UiComponents
 import MuseScore.Preferences
 
 import "internal/NoteInput"
+import "internal"
 
 PreferencesPage {
     id: root
 
     Component.onCompleted: {
         noteInputModel.load()
+        filterPreferences.load()
     }
 
     NoteInputPreferencesModel {
         id: noteInputModel
+    }
+
+    SelectionFilterPreferencesModel {
+        id: filterPreferences
     }
 
     Column {
@@ -191,6 +197,159 @@ PreferencesPage {
 
             onWarnGuitarBendsChangeRequested: function(warn) {
                 noteInputModel.warnGuitarBends = warn
+            }
+        }
+
+        SeparatorLine {}
+
+        BaseSection {
+            id: copyPasteSection
+            width: parent.width
+            title: qsTrc("preferences", "Copy and paste")
+
+            navigation.section: root.navigationSection
+            navigation.order: root.navigationOrderStart + 7
+
+            Column {
+                width: parent.width
+                spacing: 12
+
+                ComboBoxWithTitle {
+                    title: qsTrc("preferences", "Special Paste:")
+                    currentIndex: indexOfValue(noteInputModel.specialPasteFilter)
+                    model: noteInputModel.specialPasteOptions
+
+                    navigation.name: "SpecialPasteMode"
+                    navigation.panel: copyPasteSection.navigation
+                    navigation.row: 0
+
+                    onValueEdited: function(index, value) {
+                        noteInputModel.specialPasteFilter = value
+                    }
+                }
+
+                StyledTextLabel {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignLeft
+                    wrapMode: Text.WordWrap
+                    text: qsTrc("preferences", "Special Paste uses this selection filter. A preset also controls whether time signatures are included. Paste follows the Time signatures selection filter.")
+                }
+            }
+        }
+
+        SeparatorLine {}
+
+        BaseSection {
+            id: filterDefaultsSection
+            width: parent.width
+            title: qsTrc("preferences", "Selection filter defaults and presets")
+            navigation.section: root.navigationSection
+            navigation.order: root.navigationOrderStart + 8
+
+            StyledTextLabel {
+                width: parent.width
+                horizontalAlignment: Text.AlignLeft
+                wrapMode: Text.WordWrap
+                text: qsTrc("preferences", "Choose which elements are selected by default in newly opened scores, or save a preset to switch filters quickly in the Selection filter panel.")
+            }
+
+            ComboBoxWithTitle {
+                title: qsTrc("preferences", "Edit configuration:")
+                model: filterPreferences.presets
+                currentIndex: indexOfValue(filterPreferences.currentPresetName)
+                navigation.name: "EditSelectionFilterPreset"
+                navigation.panel: filterDefaultsSection.navigation
+                navigation.row: 0
+                onValueEdited: function(index, value) {
+                    filterPreferences.choosePreset(value)
+                }
+            }
+
+            TextInputField {
+                id: presetNameField
+                width: 320
+                hint: qsTrc("preferences", "Preset name")
+                currentText: filterPreferences.currentPresetName
+                maximumLength: 60
+                navigation.name: "SelectionFilterPresetName"
+                navigation.panel: filterDefaultsSection.navigation
+                navigation.row: 1
+                navigation.accessible.name: qsTrc("preferences", "Preset name")
+            }
+
+            Row {
+                spacing: 8
+
+                FlatButton {
+                    text: qsTrc("preferences", "Save preset")
+                    navigation.panel: filterDefaultsSection.navigation
+                    navigation.row: 2
+                    navigation.column: 0
+                    onClicked: filterPreferences.savePreset(presetNameField.inputField.text)
+                }
+                FlatButton {
+                    text: qsTrc("preferences", "Delete preset")
+                    enabled: filterPreferences.currentPresetName !== ""
+                    navigation.panel: filterDefaultsSection.navigation
+                    navigation.row: 2
+                    navigation.column: 1
+                    onClicked: filterPreferences.deletePreset()
+                }
+            }
+
+            Row {
+                spacing: 8
+
+                FlatButton {
+                    text: qsTrc("preferences", "Save as default")
+                    navigation.panel: filterDefaultsSection.navigation
+                    navigation.row: 3
+                    navigation.column: 0
+                    onClicked: filterPreferences.saveAsDefault()
+                }
+                FlatButton {
+                    text: qsTrc("preferences", "Reset defaults")
+                    navigation.panel: filterDefaultsSection.navigation
+                    navigation.row: 3
+                    navigation.column: 1
+                    onClicked: filterPreferences.resetDefaults()
+                }
+            }
+
+            StyledTextLabel {
+                width: parent.width
+                visible: text !== ""
+                text: filterPreferences.errorMessage
+                horizontalAlignment: Text.AlignLeft
+                wrapMode: Text.WordWrap
+            }
+
+            Repeater {
+                model: filterPreferences
+
+                delegate: Column {
+                    id: filterOptionRow
+                    required property var model
+                    required property int index
+                    width: filterDefaultsSection.width
+                    spacing: 6
+
+                    StyledTextLabel {
+                        visible: filterOptionRow.model.startsCategory
+                        text: filterOptionRow.model.category
+                        font: ui.theme.bodyBoldFont
+                        horizontalAlignment: Text.AlignLeft
+                    }
+
+                    CheckBox {
+                        width: parent.width
+                        text: filterOptionRow.model.title
+                        checked: filterOptionRow.model.isSelected
+                        navigation.panel: filterDefaultsSection.navigation
+                        navigation.row: filterOptionRow.index + 4
+                        onClicked: filterPreferences.setSelected(filterOptionRow.index, !checked)
+                    }
+                }
             }
         }
     }

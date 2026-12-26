@@ -67,7 +67,8 @@ protected:
         IsAllowedRole = Qt::UserRole + 1,
         TitleRole,
         IsSelectedRole,
-        IsIndeterminateRole
+        IsIndeterminateRole,
+        ToolTipRole
     };
 
     virtual void loadTypes() = 0;
@@ -86,6 +87,7 @@ protected:
 
     virtual bool isAllowed(const SelectionFilterTypesVariant&) const { return true; }
     virtual QString titleForType(const SelectionFilterTypesVariant& variant) const = 0;
+    virtual QString toolTipForType(const SelectionFilterTypesVariant&) const { return {}; }
     bool isIndeterminate(const SelectionFilterTypesVariant& variant) const;
 
     virtual void onSelectionChanged();

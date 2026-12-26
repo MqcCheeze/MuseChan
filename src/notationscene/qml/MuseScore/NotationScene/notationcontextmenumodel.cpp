@@ -99,6 +99,7 @@ MenuItemList NotationContextMenuModel::makeDefaultCopyPasteItems()
         makeMenuItem("action://notation/cut"),
         makeMenuItem("action://notation/copy"),
         makeMenuItem("action://notation/paste"),
+        makeMenuItem("notation-paste-with-filter"),
         makeMenuItem("notation-swap"),
         makeMenuItem("action://notation/delete"),
     };

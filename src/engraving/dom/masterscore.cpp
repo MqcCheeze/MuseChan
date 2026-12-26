@@ -510,11 +510,11 @@ MeasureBase* MasterScore::insertMeasure(MeasureBase* beforeMeasure, const Insert
 
     // Use nominal time signature of current or previous measure, depending on whether
     // the time sig from `beforeMeasure` will be moved to the newly created measure
-    const Fraction currentTimeSig
-        = sigmap()->timesig(!options.moveSignaturesClef && !isBeginning && beforeMeasure && beforeMeasure->prevMeasure()
+    const Fraction currentTimeSig = options.nominalTimeSig.value_or(
+        sigmap()->timesig(!options.moveSignaturesClef && !isBeginning && beforeMeasure && beforeMeasure->prevMeasure()
                             ? beforeMeasure->prevMeasure()->tick()
                             : tick)
-          .nominal();
+          .nominal());
 
     Measure* masterMeasure = nullptr;
     Fraction ticks = { 0, 1 };
@@ -553,7 +553,10 @@ MeasureBase* MasterScore::insertMeasure(MeasureBase* beforeMeasure, const Insert
         newMeasure->setPrev(actualBeforeMeasure ? actualBeforeMeasure->prev() : score->last());
 
         newMeasure->setTimesig(currentTimeSig);
-        newMeasure->setTicks(currentTimeSig);
+        newMeasure->setTicks(options.actualDuration.value_or(currentTimeSig));
+        if (options.irregular.has_value()) {
+            newMeasure->setIrregular(*options.irregular);
+        }
 
         undo(new InsertMeasures(newMeasure, newMeasure, options.moveStaffTypeChanges));
 

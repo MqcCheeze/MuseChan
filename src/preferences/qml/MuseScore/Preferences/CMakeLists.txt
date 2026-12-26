@@ -46,6 +46,8 @@ qt_add_qml_module(preferences_qml
         importpreferencesmodel.h
         noteinputpreferencesmodel.cpp
         noteinputpreferencesmodel.h
+        selectionfilterpreferencesmodel.cpp
+        selectionfilterpreferencesmodel.h
         percussionpreferencesmodel.cpp
         percussionpreferencesmodel.h
         preferencepageitem.cpp

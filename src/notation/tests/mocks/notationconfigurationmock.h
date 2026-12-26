@@ -134,6 +134,15 @@ public:
     MOCK_METHOD(muse::async::Channel<muse::io::path_t>, partStyleFilePathChanged, (), (const, override));
 
     MOCK_METHOD(NoteInputMethod, defaultNoteInputMethod, (), (const, override));
+    MOCK_METHOD(engraving::SelectionFilter, defaultSelectionFilter, (), (const, override));
+    MOCK_METHOD(void, setDefaultSelectionFilter, (const engraving::SelectionFilter&), (override));
+    MOCK_METHOD(std::vector<SelectionFilterPreset>, selectionFilterPresets, (), (const, override));
+    MOCK_METHOD(void, setSelectionFilterPresets, (const std::vector<SelectionFilterPreset>&), (override));
+    MOCK_METHOD(muse::async::Notification, selectionFilterPreferencesChanged, (), (const, override));
+
+    MOCK_METHOD(std::string, specialPasteFilter, (), (const, override));
+    MOCK_METHOD(void, setSpecialPasteFilter, (const std::string&), (override));
+    MOCK_METHOD(muse::async::Notification, specialPasteFilterChanged, (), (const, override));
     MOCK_METHOD(void, setDefaultNoteInputMethod, (NoteInputMethod), (override));
     MOCK_METHOD(muse::async::Notification, defaultNoteInputMethodChanged, (), (const, override));
 

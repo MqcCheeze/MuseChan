@@ -3516,6 +3516,14 @@ void TWrite::writeSegments(XmlWriter& xml, WriteContext& ctx, track_idx_t strack
     }
 
     int lastTrackWritten = static_cast<int>(strack - 1);   // for counting necessary <voice> tags
+    Segment* firstSegment = sseg;
+    if (clip) {
+        for (Segment* previous = sseg->prev1(); previous && previous->tick() == sseg->tick(); previous = previous->prev1()) {
+            if (previous->segmentType() == SegmentType::KeySig || previous->segmentType() == SegmentType::TimeSig) {
+                firstSegment = previous;
+            }
+        }
+    }
     for (track_idx_t track = strack; track < etrack; ++track) {
         if (!ctx.canWriteVoice(track)) {
             if (forceTimeSig && track2voice(track) == 0) {
@@ -3534,7 +3542,14 @@ void TWrite::writeSegments(XmlWriter& xml, WriteContext& ctx, track_idx_t strack
         bool crWritten = false;          // for forceTimeSig
         bool keySigWritten = false;      // for forceTimeSig
 
-        for (Segment* segment = sseg; segment && segment != eseg; segment = segment->next1()) {
+        bool beforeStart = firstSegment != sseg;
+        for (Segment* segment = firstSegment; segment && segment != eseg; segment = segment->next1()) {
+            if (segment == sseg) {
+                beforeStart = false;
+            }
+            if (beforeStart && segment->segmentType() != SegmentType::KeySig && segment->segmentType() != SegmentType::TimeSig) {
+                continue;
+            }
             if (!segment->enabled()) {
                 continue;
             }
@@ -3561,8 +3576,11 @@ void TWrite::writeSegments(XmlWriter& xml, WriteContext& ctx, track_idx_t strack
                 }
             }
             for (EngravingItem* e1 : segment->annotations()) {
-                if (e1->generated()) {
+                if (e1->generated() || !ctx.canWrite(e1)) {
                     continue;
+                }
+                if (clip && (e1->isMarker() || e1->isJump())) {
+                    continue; // Copied as score-wide navigation items.
                 }
                 bool writeSystem = writeSystemElements;
                 if (!writeSystem) {
